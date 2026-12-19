@@ -22,7 +22,7 @@ dotnet run -c Release --project spike/P0.Feasibility -- --models qwen2.5-coder:3
 dotnet run -c Release --project spike/P0.Feasibility
 ```
 
-Options: `--models a,b,c`, `--runs N` (repeat the question set), `--num-ctx 4096`, `--limit N` (first N questions), `--ollama http://localhost:11434`, `--out results`.
+Options: `--models a,b,c`, `--runs N` (repeat the question set), `--num-ctx 4096`, `--limit N` (first N questions), `--prompt 1|2` (prompt version, default 2), `--schema-first` (let Ollama cache the schema prefix), `--ollama http://localhost:11434`, `--out results`.
 
 ## What it measures
 

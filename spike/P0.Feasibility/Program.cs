@@ -72,7 +72,7 @@ async Task<ModelResult> RunModel(string model)
     {
         foreach (var q in questions)
         {
-            var messages = Prompt.Build(schemaSql, q.Text);
+            var messages = Prompt.Build(schemaSql, q.Text, opts);
             var sw = Stopwatch.StartNew();
             var resp = await ollama.Chat(model, messages, opts.NumCtx);
             sw.Stop();
@@ -121,6 +121,8 @@ sealed class Options
     public int Runs { get; private set; } = 1;
     public int NumCtx { get; private set; } = 4096;
     public int Limit { get; private set; }
+    public int PromptVersion { get; private set; } = 2;
+    public bool SchemaFirst { get; private set; }
     public string OutDir { get; private set; } = "results";
 
     public static Options Parse(string[] args)
@@ -136,6 +138,8 @@ sealed class Options
                 case "--runs": o.Runs = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                 case "--num-ctx": o.NumCtx = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                 case "--limit": o.Limit = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                case "--prompt": o.PromptVersion = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                case "--schema-first": o.SchemaFirst = true; break;
                 case "--out": o.OutDir = Next(); break;
                 default: throw new ArgumentException($"Unknown argument {args[i]}");
             }
@@ -146,24 +150,42 @@ sealed class Options
 
 static class Prompt
 {
-    const string SystemText =
+    // v1: the original prompt (P0 run 1). Included today's date, which made models add
+    // spurious "STDY_DT <= today" filters.
+    const string SystemV1 =
         "You are a T-SQL assistant for Microsoft SQL Server. " +
         "Write exactly one read-only SELECT statement that answers the question. " +
         "Use only the tables and columns in the schema. " +
         "Return only the SQL inside a ```sql code block, with no explanation.";
 
-    // The question goes BEFORE the schema on purpose: Ollama reuses a cached prompt prefix,
-    // and in the real pipeline the schema slice changes per question. Putting the question
-    // first keeps the timing honest instead of benefiting from a cached schema.
-    public static object[] Build(string schemaSql, string question) =>
-    [
-        new { role = "system", content = SystemText },
-        new
-        {
-            role = "user",
-            content = $"Question: {question}\n\nToday's date is {DateTime.Today:yyyy-MM-dd}.\n\nSchema:\n```sql\n{schemaSql}\n```"
-        }
-    ];
+    // v2: adds rules for the failure patterns seen in run 1 and drops the date line.
+    const string SystemV2 =
+        "You are a T-SQL assistant for Microsoft SQL Server. " +
+        "Write exactly one read-only SELECT statement that answers the question. " +
+        "Use only the tables and columns in the schema. " +
+        "Select only the columns needed to answer; prefer names over ids when a name column exists. " +
+        "Do not add date filters unless the question asks for a time period. " +
+        "For relative dates use GETDATE(). Date columns are datetime: use half-open ranges " +
+        "(>= start AND < next start) and CAST(col AS date) when grouping by day. " +
+        "Return only the SQL inside a ```sql code block, with no explanation.";
+
+    // QuestionFirst (default) defeats Ollama's prompt-prefix cache, giving worst-case timing.
+    // SchemaFirst lets the system prompt and schema be cached across calls, which shows the
+    // floor the real pipeline can approach by putting fixed content first.
+    public static object[] Build(string schemaSql, string question, Options o)
+    {
+        var system = o.PromptVersion == 1 ? SystemV1 : SystemV2;
+        var datePart = o.PromptVersion == 1 ? $"Today's date is {DateTime.Today:yyyy-MM-dd}.\n\n" : "";
+        var schemaPart = $"Schema:\n```sql\n{schemaSql}\n```";
+        var user = o.SchemaFirst
+            ? $"{schemaPart}\n\n{datePart}Question: {question}"
+            : $"Question: {question}\n\n{datePart}{schemaPart}";
+        return
+        [
+            new { role = "system", content = system },
+            new { role = "user", content = user }
+        ];
+    }
 }
 
 sealed class OllamaClient(HttpClient http)
@@ -351,7 +373,8 @@ static class Report
         sb.AppendLine();
         var totalRam = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
         sb.AppendLine($"Machine: {Environment.ProcessorCount} logical cores, {Gb(totalRam)} GB RAM visible, {System.Runtime.InteropServices.RuntimeInformation.OSDescription}.");
-        sb.AppendLine($"Settings: num_ctx {opts.NumCtx}, temperature 0, runs {opts.Runs}, {questions.Count} questions. Question placed before schema so prompt caching doesn't flatter the numbers.");
+        sb.AppendLine($"Settings: num_ctx {opts.NumCtx}, temperature 0, runs {opts.Runs}, {questions.Count} questions, prompt v{opts.PromptVersion}, " +
+            (opts.SchemaFirst ? "schema first (prompt cache can help after the first call)." : "question first (prompt cache defeated, worst case).") );
         sb.AppendLine();
         sb.AppendLine("## Summary");
         sb.AppendLine();
