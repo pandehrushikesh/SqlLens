@@ -1,0 +1,62 @@
+[
+  {
+    "id": 1,
+    "skill": "filter + date",
+    "question": "How many completed CT studies were done in 2026?",
+    "reference": "SELECT COUNT(*) FROM dbo.STDY_HDR WHERE MOD_CD = 'CT' AND STDY_STAT = 'C' AND STDY_DT >= '2026-01-01' AND STDY_DT < '2027-01-01';"
+  },
+  {
+    "id": 2,
+    "skill": "distinct",
+    "question": "List the distinct body parts that have been scanned with MR.",
+    "reference": "SELECT DISTINCT BODY_PART FROM dbo.STDY_HDR WHERE MOD_CD = 'MR' AND BODY_PART IS NOT NULL;"
+  },
+  {
+    "id": 3,
+    "skill": "second-highest",
+    "question": "Which referring physician ordered the second-highest number of studies?",
+    "reference": "WITH c AS (SELECT REF_PHYS_ID, COUNT(*) AS n, DENSE_RANK() OVER (ORDER BY COUNT(*) DESC) AS rk FROM dbo.STDY_HDR GROUP BY REF_PHYS_ID) SELECT p.PHYS_NM, c.n FROM c JOIN dbo.REF_PHYS p ON p.PHYS_ID = c.REF_PHYS_ID WHERE c.rk = 2;"
+  },
+  {
+    "id": 4,
+    "skill": "join + aggregate",
+    "question": "For each modality, what is the average turnaround time in minutes for final reports?",
+    "reference": "SELECT m.MOD_DESC, AVG(CAST(r.TAT_MIN AS decimal(10,1))) AS avg_tat FROM dbo.RPT_DTL r JOIN dbo.STDY_HDR s ON s.STDY_ID = r.STDY_ID JOIN dbo.MOD_LKP m ON m.MOD_CD = s.MOD_CD WHERE r.RPT_STAT = 'F' GROUP BY m.MOD_DESC;"
+  },
+  {
+    "id": 5,
+    "skill": "group + having",
+    "question": "Which patients have had more than 3 studies? Show their MRN and the number of studies.",
+    "reference": "SELECT p.MRN, COUNT(*) AS n FROM dbo.STDY_HDR s JOIN dbo.PT_MSTR p ON p.PT_ID = s.PT_ID GROUP BY p.MRN HAVING COUNT(*) > 3;"
+  },
+  {
+    "id": 6,
+    "skill": "window: latest per group",
+    "question": "For each patient, show their most recent study date and its modality.",
+    "reference": "WITH x AS (SELECT PT_ID, STDY_DT, MOD_CD, ROW_NUMBER() OVER (PARTITION BY PT_ID ORDER BY STDY_DT DESC) AS rn FROM dbo.STDY_HDR) SELECT PT_ID, STDY_DT, MOD_CD FROM x WHERE rn = 1;"
+  },
+  {
+    "id": 7,
+    "skill": "anti-join",
+    "question": "Which completed studies do not have any report yet?",
+    "reference": "SELECT s.STDY_ID, s.ACC_NO FROM dbo.STDY_HDR s WHERE s.STDY_STAT = 'C' AND NOT EXISTS (SELECT 1 FROM dbo.RPT_DTL r WHERE r.STDY_ID = s.STDY_ID);"
+  },
+  {
+    "id": 8,
+    "skill": "date bucketing",
+    "question": "Show the number of studies per month in 2026, broken down by modality.",
+    "reference": "SELECT MONTH(STDY_DT) AS mon, MOD_CD, COUNT(*) AS n FROM dbo.STDY_HDR WHERE STDY_DT >= '2026-01-01' AND STDY_DT < '2027-01-01' GROUP BY MONTH(STDY_DT), MOD_CD ORDER BY mon, MOD_CD;"
+  },
+  {
+    "id": 9,
+    "skill": "window: running total",
+    "question": "Show a running total of studies per day for December 2026.",
+    "reference": "SELECT d, n, SUM(n) OVER (ORDER BY d ROWS UNBOUNDED PRECEDING) AS running_total FROM (SELECT CAST(STDY_DT AS date) AS d, COUNT(*) AS n FROM dbo.STDY_HDR WHERE STDY_DT >= '2026-12-01' AND STDY_DT < '2027-01-01' GROUP BY CAST(STDY_DT AS date)) t ORDER BY d;"
+  },
+  {
+    "id": 10,
+    "skill": "top-N + relative date",
+    "question": "Who are the top 5 radiologists by number of final reports signed in the last 30 days?",
+    "reference": "SELECT TOP (5) p.PHYS_NM, COUNT(*) AS n FROM dbo.RPT_DTL r JOIN dbo.REF_PHYS p ON p.PHYS_ID = r.RAD_ID WHERE r.RPT_STAT = 'F' AND r.SIGN_DT >= DATEADD(day, -30, GETDATE()) GROUP BY p.PHYS_NM ORDER BY n DESC;"
+  }
+]
