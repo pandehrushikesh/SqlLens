@@ -13,6 +13,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -71,7 +72,7 @@ async Task<ModelResult> RunModel(string model)
     {
         foreach (var q in questions)
         {
-            var messages = Prompt.Build(schemaSql, q.Question);
+            var messages = Prompt.Build(schemaSql, q.Text);
             var sw = Stopwatch.StartNew();
             var resp = await ollama.Chat(model, messages, opts.NumCtx);
             sw.Stop();
@@ -100,7 +101,7 @@ async Task<ModelResult> RunModel(string model)
 
 // ---------------------------------------------------------------------------
 
-record Question(int Id, string Skill, string Question, string Reference);
+record Question(int Id, string Skill, [property: JsonPropertyName("question")] string Text, string Reference);
 
 record Answer(int QuestionId, int Run, double WallSec, double LoadSec, int PromptTokens, double PromptSec,
     int EvalTokens, double EvalSec, string Sql, CheckResult Check);
@@ -373,7 +374,7 @@ static class Report
         sb.AppendLine();
         sb.AppendLine("Exit bar (from the plan): typical answer under 20 s and at least 7 of 10 correct. Adjust if your patience threshold differs.");
 
-        foreach (var r in results.Where(r => r.Error is null))
+        foreach (var r in results.Where(x => x.Error is null))
         {
             sb.AppendLine();
             sb.AppendLine($"## {r.Model}");
@@ -381,7 +382,7 @@ static class Report
             {
                 var q = questions.First(x => x.Id == a.QuestionId);
                 sb.AppendLine();
-                sb.AppendLine($"### Q{q.Id} ({q.Skill}){(opts.Runs > 1 ? $", run {a.Run}" : "")}: {q.Question}");
+                sb.AppendLine($"### Q{q.Id} ({q.Skill}){(opts.Runs > 1 ? $", run {a.Run}" : "")}: {q.Text}");
                 sb.AppendLine();
                 sb.AppendLine($"{F(a.WallSec)} s total, {a.PromptTokens} prompt tokens, {a.EvalTokens} generated. " +
                               $"Parses: {(a.Check.Parses ? "yes" : "NO")}. Single SELECT: {(a.Check.SingleSelect ? "yes" : "NO")}." +
@@ -402,7 +403,7 @@ static class Report
         foreach (var q in questions)
         {
             sb.AppendLine();
-            sb.AppendLine($"**Q{q.Id}.** {q.Question}");
+            sb.AppendLine($"**Q{q.Id}.** {q.Text}");
             sb.AppendLine();
             sb.AppendLine("```sql");
             sb.AppendLine(q.Reference);
