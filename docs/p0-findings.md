@@ -28,8 +28,25 @@ Ryzen 7 5700U, 16 GB, CPU only. 5-table schema, about 710 prompt tokens.
 4. **Datetime handling needs a rule or example.** Grouping by day and month ends were the main window/date failures.
 5. **PHI guardrails must live outside the model.** Both models added `PT_FNAME`/`PT_LNAME` to Q6 unasked. This confirms the plan: the exposure allowlist and DENY on the login enforce privacy, not the prompt.
 
-## Run 2 (to do)
+## Run 2: 2026-12-19, prompt v2, question first (worst-case timing)
 
-- Pull `qwen3:4b`.
-- Prompt v2 (default now), question first: does accuracy improve?
-- Prompt v2, `--schema-first`: how low does latency go when the prompt prefix is cached?
+| Model | Median total | Worst | Correct (strict) | Correct (lenient) |
+|---|---|---|---|---|
+| qwen2.5-coder:3b | 13.2 s | 17.2 s | 7/10 | 8/10 |
+| qwen2.5-coder:7b | 31.9 s | 36.9 s | 7/10 | 8/10 |
+| qwen3:4b | timed out after 600 s on the first question | | | |
+
+Prompt v2 removed every spurious date filter and fixed the 3B's invented column and parse failure.
+
+3B misses: Q2 dropped the MR filter (again). Q9 has no running total (again). Q10 returns radiologist ids and not names (lenient pass).
+7B misses: Q1 filtered `MOD_DESC = 'CT'` where the code column was needed. Q8 grouped by day, not month. Q3 returned the id, not the name (lenient pass).
+
+**Verdict:** the 3B with prompt v2 meets the bar on this small set (13 s, 7/10). The 7B is no more accurate here and is too slow without caching. Ten questions is a small sample, so a 5/10 vs 7/10 gap is partly noise; the real model comparison is the P4 golden set.
+
+qwen3:4b: almost certainly unbounded "thinking" (the `think` flag needs a recent Ollama). The harness now also sends Qwen3's `/no_think` switch, caps output at 512 tokens, and times out after 3 minutes.
+
+Not yet measured: `--schema-first` (cached prefix) latency.
+
+## Decision (proposed)
+
+P0 is a **go**: CPU-only inference on this laptop is feasible. Default to `qwen2.5-coder:3b` for development, keep the 7B as an "accuracy mode" candidate, and keep the model swappable. Measure cached-prefix latency as part of P2, where the prompt layout is decided anyway. Final model choice happens in P4.

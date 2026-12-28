@@ -27,7 +27,7 @@ if (opts.Limit > 0) questions = questions.Take(opts.Limit).ToList();
 var catalog = SchemaCatalog.FromDdl(schemaSql);
 Console.WriteLine($"Schema: {catalog.Tables.Count} tables, {catalog.Columns.Count} distinct columns. Questions: {questions.Count}.");
 
-using var http = new HttpClient { BaseAddress = new Uri(opts.OllamaUrl), Timeout = TimeSpan.FromMinutes(10) };
+using var http = new HttpClient { BaseAddress = new Uri(opts.OllamaUrl), Timeout = TimeSpan.FromMinutes(3) };
 var ollama = new OllamaClient(http);
 
 var allResults = new List<ModelResult>();
@@ -72,7 +72,7 @@ async Task<ModelResult> RunModel(string model)
     {
         foreach (var q in questions)
         {
-            var messages = Prompt.Build(schemaSql, q.Text, opts);
+            var messages = Prompt.Build(schemaSql, q.Text, opts, model);
             var sw = Stopwatch.StartNew();
             var resp = await ollama.Chat(model, messages, opts.NumCtx);
             sw.Stop();
@@ -172,7 +172,7 @@ static class Prompt
     // QuestionFirst (default) defeats Ollama's prompt-prefix cache, giving worst-case timing.
     // SchemaFirst lets the system prompt and schema be cached across calls, which shows the
     // floor the real pipeline can approach by putting fixed content first.
-    public static object[] Build(string schemaSql, string question, Options o)
+    public static object[] Build(string schemaSql, string question, Options o, string model)
     {
         var system = o.PromptVersion == 1 ? SystemV1 : SystemV2;
         var datePart = o.PromptVersion == 1 ? $"Today's date is {DateTime.Today:yyyy-MM-dd}.\n\n" : "";
@@ -180,6 +180,9 @@ static class Prompt
         var user = o.SchemaFirst
             ? $"{schemaPart}\n\n{datePart}Question: {question}"
             : $"Question: {question}\n\n{datePart}{schemaPart}";
+        // Belt and braces for Qwen3: the "think": false API flag needs a recent Ollama, so also
+        // use the model's own soft switch. Run 2 timed out, most likely from unbounded thinking.
+        if (model.StartsWith("qwen3", StringComparison.OrdinalIgnoreCase)) user += "\n/no_think";
         return
         [
             new { role = "system", content = system },
@@ -198,7 +201,7 @@ sealed class OllamaClient(HttpClient http)
             ["messages"] = JsonSerializer.SerializeToNode(messages),
             ["stream"] = false,
             ["keep_alive"] = "10m",
-            ["options"] = new JsonObject { ["temperature"] = 0, ["seed"] = 42, ["num_ctx"] = numCtx }
+            ["options"] = new JsonObject { ["temperature"] = 0, ["seed"] = 42, ["num_ctx"] = numCtx, ["num_predict"] = 512 }
         };
         // Qwen3 has a "thinking" mode that would add many seconds on CPU. Turn it off.
         if (model.StartsWith("qwen3", StringComparison.OrdinalIgnoreCase)) body["think"] = false;
