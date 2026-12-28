@@ -35,4 +35,5 @@ The CLI prints the SQL only. Nothing is executed yet.
 ## Status
 
 - **P0 feasibility:** done, go. See [docs/p0-findings.md](docs/p0-findings.md).
-- **Step 2, solution skeleton:** in progress.
+- **Step 2, solution skeleton:** done (builds, 22 tests pass, CLI answers end to end).
+- **Step 3, P1 test database and seeder:** next.

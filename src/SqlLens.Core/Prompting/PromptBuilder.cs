@@ -16,7 +16,8 @@ public static class PromptBuilder
         "Use only the tables and columns in the schema. " +
         "Select only the columns needed to answer; prefer names over ids when a name column exists. " +
         "Do not add date filters unless the question asks for a time period. " +
-        "For relative dates use GETDATE(). Date columns are datetime: use half-open ranges " +
+        "When the question names a specific year or date, use it as a literal; use GETDATE() only for " +
+        "relative periods such as 'last 30 days'. Date columns are datetime: use half-open ranges " +
         "(>= start AND < next start) and CAST(col AS date) when grouping by day. " +
         "Return only the SQL inside a ```sql code block, with no explanation.";
 

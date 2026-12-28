@@ -20,3 +20,8 @@ Invented imaging schema (~30 tables, legacy names, fake sensitive columns), Bogu
 
 ## Later (V1)
 P2 core pipeline, P3 guardrails and red-team tests, P4 golden set and model evaluation, P5 CLI host and few-shot learning loop. V2 (DML with approval) and V3 (data provider) as described in the project brief.
+
+## Golden-set candidates (collected along the way)
+- "How many completed CT studies were done in 2026?" must use the literal year, not `YEAR(GETDATE())` (3B did this on 2026-12-28).
+- Code vs description: "CT", "MR" must filter `MOD_CD`, not `MOD_DESC`.
+- "Per month" must group by month, not by day. "Running total" must use a window SUM.
