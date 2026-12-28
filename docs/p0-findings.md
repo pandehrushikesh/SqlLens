@@ -47,6 +47,30 @@ qwen3:4b: almost certainly unbounded "thinking" (the `think` flag needs a recent
 
 Not yet measured: `--schema-first` (cached prefix) latency.
 
-## Decision (proposed)
+## Run 3: 2026-12-28, prompt v2, `--schema-first` (cache allowed)
 
-P0 is a **go**: CPU-only inference on this laptop is feasible. Default to `qwen2.5-coder:3b` for development, keep the 7B as an "accuracy mode" candidate, and keep the model swappable. Measure cached-prefix latency as part of P2, where the prompt layout is decided anyway. Final model choice happens in P4.
+Note: the laptop was still on commit 10eeade, so the qwen3 fix (`/no_think`, 512-token cap, 3-minute timeout) was **not** in this run.
+
+| Model | Median total | Notes | Correct (strict) |
+|---|---|---|---|
+| qwen2.5-coder:3b | ~71 s | The model was **reloaded before almost every question** (load_duration 48 to 75 s on q2 to q9). Prompt + generation was ~15 s. | 6/10 |
+| qwen2.5-coder:7b | 14.4 s (q2 to q10) | Cache hit from q2 on: prompt read fell from ~19 s to ~0.8 s. Time is now almost all generation. | 5/10 |
+| qwen3:4b | timed out on q6 | Generated up to 2,901 thinking tokens (~5 tok/s). Ran without the fix. | n/a |
+
+3B misses: Q2 filtered `MOD_DESC = 'MR'`. Q3 garbled (`TOP 1 r PHYS_NM`, wrong sort). Q7 used an inner join plus `IS NULL` (always empty). Q9 no running total.
+7B misses: Q1 `MOD_DESC = 'CT'` (again). Q5 ambiguous `PT_ID` (runtime error). Q6 grouped by modality, so not the latest study. Q8 grouped by day. Q10 invented `RAD_PHYS_NM` and put `TOP 5` at the end (no parse).
+
+The 3B reloads are not a model property: run 2 loaded it in 3.9 s and kept it loaded. The machine was also slower overall (7B first prompt read 33 s vs 19 s). Most likely something else was using RAM or Ollama during the run. Treat run 3's 3B timings as invalid.
+
+### What run 3 adds
+
+1. **Caching works and is big.** With a stable prefix the 7B drops from ~32 s to ~14 s. In the real pipeline only the retrieved schema slice and the question vary, so expect something in between; the prompt layout in P2 should put fixed content first.
+2. **Accuracy moves ±2 out of 10 just from reordering the prompt.** Ten questions can't separate these models. That's P4's job.
+3. **Code vs description confusion is the most repeated error** (`MOD_DESC = 'CT'`, `'MR'`). Your L1 exposure level (distinct values of low-cardinality, non-sensitive columns) fixes exactly this: show `MOD_LKP` rows in the prompt.
+4. **Validator plus retry would have caught 3 of the 7B's 5 misses** (no-parse, unknown column, ambiguous column once the DB is checked). That supports the retrieve, generate, validate, retry pipeline.
+5. **Drop qwen3:4b for now.** Even if `/no_think` works, it adds risk on CPU for no shown gain.
+6. **PHI:** models again added patient names unasked (3B Q6, 7B Q6 and Q7).
+
+## Decision (proposed, updated after run 3)
+
+P0 is a **go**: CPU-only inference on this laptop is feasible, at about 13 to 15 s per answer with the right prompt layout. Keep both qwen2.5-coder models as candidates behind the LLM interface: 3B as the fast development default, 7B with a cache-friendly prompt as the likely accuracy choice. Drop qwen3:4b. Pick the final model on the P4 golden set, with L1 values and the validator/retry loop in place.
