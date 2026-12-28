@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SqlLens.Core/SqlLens.Core.csproj" />
+    <Project Path="src/SqlLens.Cli/SqlLens.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SqlLens.Core.Tests/SqlLens.Core.Tests.csproj" />
+  </Folder>
+  <Folder Name="/spike/">
+    <Project Path="spike/P0.Feasibility/P0.Feasibility.csproj" />
+  </Folder>
+</Solution>

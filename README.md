@@ -10,6 +10,29 @@ Stack: .NET 10, Microsoft.Extensions.AI, Ollama, ScriptDom, Microsoft.Data.SqlCl
 
 See [docs/plan.md](docs/plan.md) for phases and exit criteria.
 
+## Layout
+
+```
+src/SqlLens.Core         the pipeline as a library (no host dependencies)
+src/SqlLens.Cli          thin CLI host (Ollama via OllamaSharp)
+tests/SqlLens.Core.Tests xUnit v3 tests, using a scripted fake LLM
+schema/dev-schema.sql    tiny invented dev schema (until the P1 test DB exists)
+spike/P0.Feasibility     P0 model speed/accuracy harness (throwaway)
+```
+
+The LLM sits behind `Microsoft.Extensions.AI.IChatClient`, so models and providers can be swapped and tests run without Ollama.
+
+## Build and test
+
+```powershell
+dotnet build
+dotnet test
+dotnet run --project src/SqlLens.Cli -- "How many completed CT studies were done in 2026?"
+```
+
+The CLI prints the SQL only. Nothing is executed yet.
+
 ## Status
 
-- **P0 feasibility spike:** harness ready in [spike/P0.Feasibility](spike/P0.Feasibility). Waiting on the first run.
+- **P0 feasibility:** done, go. See [docs/p0-findings.md](docs/p0-findings.md).
+- **Step 2, solution skeleton:** in progress.

@@ -1,0 +1,49 @@
+using Microsoft.Extensions.AI;
+using SqlLens.Core.Generation;
+using SqlLens.Core.Prompting;
+using SqlLens.Core.Schema;
+using SqlLens.Core.Validation;
+
+namespace SqlLens.Core.Pipeline;
+
+public sealed record PipelineOptions
+{
+    /// <summary>Retries after the first attempt. The plan allows at most 2.</summary>
+    public int MaxRetries { get; init; } = 2;
+    public int MaxOutputTokens { get; init; } = 512;
+}
+
+/// <summary>
+/// The fixed pipeline: retrieve schema, generate, validate, retry with feedback (max 2).
+/// It never executes SQL. Execution, with its own guardrails, comes later.
+/// </summary>
+public sealed class SqlLensPipeline(
+    IChatClient chatClient,
+    ISchemaProvider schemaProvider,
+    ISqlValidator validator,
+    PipelineOptions? options = null)
+{
+    private readonly PipelineOptions _options = options ?? new PipelineOptions();
+
+    public async Task<AskResult> AskAsync(string question, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(question);
+
+        var schema = await schemaProvider.GetSchemaContextAsync(question, cancellationToken);
+        var chatOptions = new ChatOptions { Temperature = 0, Seed = 42, MaxOutputTokens = _options.MaxOutputTokens };
+        var attempts = new List<Attempt>();
+
+        for (int i = 0; i <= _options.MaxRetries; i++)
+        {
+            var messages = PromptBuilder.Build(schema, question, attempts);
+            var response = await chatClient.GetResponseAsync(messages, chatOptions, cancellationToken);
+            var sql = SqlExtractor.Extract(response.Text);
+            var validation = validator.Validate(sql);
+
+            attempts.Add(new Attempt(sql, validation.Errors));
+            if (validation.IsValid) return new AskResult(true, sql, attempts);
+        }
+
+        return new AskResult(false, null, attempts);
+    }
+}

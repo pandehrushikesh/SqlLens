@@ -1,0 +1,42 @@
+using Microsoft.Extensions.AI;
+
+namespace SqlLens.Core.Prompting;
+
+/// <summary>
+/// Builds the chat messages for one generation attempt.
+/// Layout follows the P0 finding: fixed content first (system prompt, then schema),
+/// the question last, so Ollama can reuse its cached prompt prefix across questions.
+/// </summary>
+public static class PromptBuilder
+{
+    // Prompt v2 from the P0 spike.
+    public const string SystemPrompt =
+        "You are a T-SQL assistant for Microsoft SQL Server. " +
+        "Write exactly one read-only SELECT statement that answers the question. " +
+        "Use only the tables and columns in the schema. " +
+        "Select only the columns needed to answer; prefer names over ids when a name column exists. " +
+        "Do not add date filters unless the question asks for a time period. " +
+        "For relative dates use GETDATE(). Date columns are datetime: use half-open ranges " +
+        "(>= start AND < next start) and CAST(col AS date) when grouping by day. " +
+        "Return only the SQL inside a ```sql code block, with no explanation.";
+
+    public static List<ChatMessage> Build(string schemaContext, string question, IReadOnlyList<Attempt> previousAttempts)
+    {
+        var messages = new List<ChatMessage>
+        {
+            new(ChatRole.System, SystemPrompt),
+            new(ChatRole.User, $"Schema:\n```sql\n{schemaContext}\n```\n\nQuestion: {question}")
+        };
+
+        // Retries: show the model its previous answer and what was wrong with it.
+        foreach (var attempt in previousAttempts)
+        {
+            messages.Add(new ChatMessage(ChatRole.Assistant, $"```sql\n{attempt.Sql}\n```"));
+            messages.Add(new ChatMessage(ChatRole.User,
+                "That query was rejected:\n- " + string.Join("\n- ", attempt.Errors) +
+                "\nWrite a corrected query. Return only the SQL in a ```sql code block."));
+        }
+
+        return messages;
+    }
+}
