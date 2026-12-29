@@ -35,3 +35,7 @@ P2 core pipeline, P3 guardrails and red-team tests, P4 golden set and model eval
 - Round 2 on the laptop: right tables for all 4 questions, schema slice 139 to 402 tokens. 3B correct 3/4, 7B correct 3/4 (its miss used TOP with OFFSET, now rejected).
 - Results vary between runs even at temperature 0 with a fixed seed (3B question c: passed twice, failed once). **P4 must run each golden question several times** and report pass rates, not single outcomes.
 - The 3B sometimes repeats the same SQL on retry despite specific errors; that is a model-capacity limit to measure in P4, not something more prompt text will fix.
+- Rounds 3 and 4 (2026-12-29, main d5c631b, 61/61 tests): on "second-highest referring physician" (4 tables), 7B was right in 4 of 4 runs, each needing one retry. 3B failed 6 of 6 even with spelled-out joins; it never holds all four tables in one query. Tuning stopped here to avoid overfitting to one question.
+- P4: include this as a known-hard 4-table case, and score "3B first, fall back to 7B" on total time (about 30 s of failed 3B attempts plus 55 to 91 s on 7B here).
+
+**P2 done 2026-12-29.** Exit criteria met: catalog loads from lens (26 tables), retrieval picks the right tables (12 snapshot tests), CLI runs end to end with prompts of 139 to 402 tokens. Next: P3 guardrails and red-team.
