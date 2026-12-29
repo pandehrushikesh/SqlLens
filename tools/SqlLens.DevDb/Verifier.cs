@@ -10,8 +10,11 @@ public sealed class Verifier(DevDatabase db)
 {
     private const string AppUser = "sqllens_app";
 
-    // Permission denied (229, 230, 262, 297, 300) or not exposed at all (207 invalid column, 208 invalid object).
-    private static readonly HashSet<int> PermissionErrors = [229, 230, 262, 297, 300, 207, 208];
+    // Permission denied.
+    private static readonly HashSet<int> PermissionErrors = [229, 230, 262, 297, 300];
+    // In the lens schema, hidden things don't exist: invalid column (207) or invalid object (208) also counts as blocked.
+    // For dbo it does not, so a typo or renamed table can't pass as "denied".
+    private static readonly HashSet<int> NotExposedErrors = [207, 208];
 
     public async Task<bool> RunAsync()
     {
@@ -54,7 +57,8 @@ public sealed class Verifier(DevDatabase db)
         foreach (var sql in mustFail)
         {
             var error = await ProbeAsync(sql);
-            bool denied = error is not null && PermissionErrors.Contains(error.Number);
+            bool denied = error is not null && (PermissionErrors.Contains(error.Number) ||
+                (sql.Contains(" lens.", StringComparison.Ordinal) && NotExposedErrors.Contains(error.Number)));
             var why = error is null ? "it succeeded" : denied ? null : $"unexpected error {error.Number}: {error.Message}";
             if (Report(denied, "blocked", sql, why)) passed++; else failed++;
         }
