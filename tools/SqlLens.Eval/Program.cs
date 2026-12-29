@@ -15,6 +15,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using OllamaSharp;
+using SqlLens.Core;
 using SqlLens.Core.Catalog;
 using SqlLens.Core.Evaluation;
 using SqlLens.Core.Execution;
@@ -108,7 +109,8 @@ await File.WriteAllTextAsync(rawPath, "");
 foreach (var model in models)
 {
     foreach (var other in models.Where(m => m != model)) await UnloadAsync(other); // keep RAM for one model
-    using var chat = new OllamaApiClient(new Uri(ollamaUrl), model);
+    // HttpClient's default 100 s timeout is too short for 7B on a laptop short of RAM (P4 round 2 crash).
+    using var chat = new OllamaApiClient(new HttpClient { BaseAddress = new Uri(ollamaUrl), Timeout = TimeSpan.FromMinutes(5) }, model);
     var pipeline = new SqlLensPipeline(chat, new CatalogSchemaProvider(catalog), validator);
 
     var warm = Stopwatch.StartNew();
@@ -120,7 +122,17 @@ foreach (var model in models)
         foreach (var q in golden)
         {
             var sw = Stopwatch.StartNew();
-            var ask = await pipeline.AskAsync(q.Question);
+            AskResult ask;
+            try { ask = await pipeline.AskAsync(q.Question); }
+            catch (Exception ex) when (ex is TaskCanceledException or HttpRequestException)
+            {
+                // One slow or failed model call counts against this question only, not the whole run.
+                var failed = new RunRecord(model, q.Id, run, Outcome.NoSql, 0, sw.ElapsedMilliseconds, null, null, $"model call failed: {ex.GetType().Name}");
+                records.Add(failed);
+                await File.AppendAllTextAsync(rawPath, JsonSerializer.Serialize(failed) + "\n");
+                Console.Error.WriteLine($"{model} run {run} Q{q.Id,-3} model call failed after {sw.Elapsed.TotalSeconds:F0} s ({ex.GetType().Name})");
+                continue;
+            }
             var modelMs = sw.ElapsedMilliseconds;
 
             Outcome outcome;

@@ -99,7 +99,7 @@ if (showContext)
     Console.Error.WriteLine("--");
 }
 
-using var chatClient = new OllamaApiClient(new Uri(ollamaUrl), model);
+using var chatClient = new OllamaApiClient(new HttpClient { BaseAddress = new Uri(ollamaUrl), Timeout = TimeSpan.FromMinutes(5) }, model);
 var pipeline = new SqlLensPipeline(chatClient, schemaProvider, validator);
 
 var timer = Stopwatch.StartNew();
