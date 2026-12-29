@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SqlLens.Eval</RootNamespace>
+    <AssemblyName>sqllens-eval</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SqlLens.Core\SqlLens.Core.csproj" />
+    <ProjectReference Include="..\..\src\SqlLens.SqlServer\SqlLens.SqlServer.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OllamaSharp" Version="5.5.7" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="golden.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
