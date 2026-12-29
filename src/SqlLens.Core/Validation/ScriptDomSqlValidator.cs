@@ -34,6 +34,13 @@ public sealed class ScriptDomSqlValidator : ISqlValidator
         if (select.Into is not null)
             return ValidationResult.Invalid("SELECT ... INTO is not allowed.");
 
+        // Parses, but SQL Server refuses it at run time (Msg 10741).
+        var topWithOffset = new TopWithOffsetFinder();
+        select.Accept(topWithOffset);
+        if (topWithOffset.Found)
+            return ValidationResult.Invalid("TOP cannot be combined with OFFSET ... FETCH in the same query. " +
+                "Remove TOP and keep ORDER BY ... OFFSET k ROWS FETCH NEXT n ROWS ONLY.");
+
         return ValidationResult.Valid;
     }
 
@@ -42,10 +49,21 @@ public sealed class ScriptDomSqlValidator : ISqlValidator
     private static IEnumerable<string> DialectHints(string sql)
     {
         if (Regex.IsMatch(sql, @"\bLIMIT\s+\d+", RegexOptions.IgnoreCase))
-            yield return "SQL Server has no LIMIT. Use SELECT TOP (n) ... ORDER BY ... instead.";
+            yield return "SQL Server has no LIMIT. Use SELECT TOP (n) ... ORDER BY ..., or to skip rows " +
+                         "(e.g. second-highest) ORDER BY ... OFFSET k ROWS FETCH NEXT n ROWS ONLY without TOP.";
         if (sql.Contains('`'))
             yield return "SQL Server does not use backticks. Use [brackets] or no quotes around names.";
         if (Regex.IsMatch(sql, @"\bILIKE\b", RegexOptions.IgnoreCase))
             yield return "SQL Server has no ILIKE. Use LIKE (comparisons are case-insensitive by default).";
+    }
+
+    private sealed class TopWithOffsetFinder : TSqlFragmentVisitor
+    {
+        public bool Found { get; private set; }
+
+        public override void Visit(QuerySpecification node)
+        {
+            if (node.TopRowFilter is not null && node.OffsetClause is not null) Found = true;
+        }
     }
 }

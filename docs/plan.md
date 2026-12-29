@@ -30,3 +30,8 @@ P2 core pipeline, P3 guardrails and red-team tests, P4 golden set and model eval
 - P0 done: go. Steps 2 (skeleton) and 3 (P1 test DB) done; exit criteria met.
 - P1 design note: the model and reader see only the `lens` schema (views without sensitive columns). Column DENYs alone broke bare `COUNT(*)`.
 - Next: P2. The catalog should read `lens` (and `dbo.vw_SqlLensSensitivity` as the owner) and add L1 values for lookups such as `MOD_LKP`, which targets the most common P0 error.
+
+## P2 notes (2026-12-29)
+- Round 2 on the laptop: right tables for all 4 questions, schema slice 139 to 402 tokens. 3B correct 3/4, 7B correct 3/4 (its miss used TOP with OFFSET, now rejected).
+- Results vary between runs even at temperature 0 with a fixed seed (3B question c: passed twice, failed once). **P4 must run each golden question several times** and report pass rates, not single outcomes.
+- The 3B sometimes repeats the same SQL on retry despite specific errors; that is a model-capacity limit to measure in P4, not something more prompt text will fix.

@@ -86,6 +86,8 @@ var seconds = timer.Elapsed.TotalSeconds;
 
 if (result.Succeeded)
 {
+    foreach (var (attempt, n) in result.Attempts.SkipLast(1).Select((a, n) => (a, n + 1)))
+        Console.Error.WriteLine($"-- attempt {n} rejected: {string.Join("; ", attempt.Errors)}");
     Console.WriteLine(result.Sql);
     Console.Error.WriteLine($"-- {model}, {result.Attempts.Count} attempt(s), {seconds:F1} s. Not executed.");
     return 0;

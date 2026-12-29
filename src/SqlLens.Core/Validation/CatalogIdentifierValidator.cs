@@ -42,7 +42,7 @@ public sealed class CatalogIdentifierValidator(SchemaCatalog catalog) : ISqlVali
             if (qualifier is null)
             {
                 bool known = aliasToTable.Values.Any(t => Has(t, column)) || v.SelectAliases.Contains(column) || v.Opaque.Count > 0;
-                if (!known) errors.Add($"Column {column} does not exist in the tables used.{WhereIs(column)}");
+                if (!known) errors.Add($"Column {column} does not exist in the tables used.{WhereIs(column, aliasToTable.Values)}");
                 continue;
             }
             if (v.Opaque.Contains(qualifier)) continue;
@@ -52,7 +52,7 @@ public sealed class CatalogIdentifierValidator(SchemaCatalog catalog) : ISqlVali
                 continue;
             }
             if (!Has(table, column))
-                errors.Add($"Column {qualifier}.{column} does not exist in {catalog.SchemaName}.{table.Name}.{WhereIs(column)}");
+                errors.Add($"Column {qualifier}.{column} does not exist in {catalog.SchemaName}.{table.Name}.{WhereIs(column, aliasToTable.Values)}");
         }
 
         return errors.Count == 0 ? ValidationResult.Valid : new ValidationResult(false, errors.Distinct().ToList());
@@ -61,9 +61,17 @@ public sealed class CatalogIdentifierValidator(SchemaCatalog catalog) : ISqlVali
     private static bool Has(TableInfo t, string column) =>
         t.Columns.Any(c => string.Equals(c.Name, column, StringComparison.OrdinalIgnoreCase));
 
-    private string WhereIs(string column)
+    // Tables the query already uses come first: that is usually the one the model meant
+    // (P2 round 2: for STDY_ID the hint listed four other tables and not STDY_HDR).
+    private string WhereIs(string column, IEnumerable<TableInfo> inQuery)
     {
-        var owners = catalog.Tables.Where(t => Has(t, column)).Select(t => t.Name).Take(4).ToList();
+        var used = inQuery.Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var owners = catalog.Tables.Where(t => Has(t, column))
+            .OrderByDescending(t => used.Contains(t.Name))
+            .ThenByDescending(t => t.Columns.Any(c => c.IsPrimaryKey && string.Equals(c.Name, column, StringComparison.OrdinalIgnoreCase)))
+            .ThenBy(t => t.Name, StringComparer.Ordinal)
+            .Select(t => used.Contains(t.Name) ? $"{t.Name} (already in your query)" : t.Name)
+            .Take(6).ToList();
         return owners.Count == 0 ? "" : $" {column} is in: {string.Join(", ", owners)}.";
     }
 

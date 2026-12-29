@@ -22,7 +22,7 @@ public class IdentifierValidatorTests
         Assert.False(result.IsValid);
         var error = Assert.Single(result.Errors);
         Assert.Contains("r.RPT_ID does not exist in lens.REF_PHYS", error);
-        Assert.Contains("RPT_ID is in: RPT_DTL", error);
+        Assert.Contains("RPT_ID is in: RPT_DTL (already in your query)", error);
     }
 
     [Fact]
@@ -51,6 +51,24 @@ public class IdentifierValidatorTests
         var result = new ScriptDomSqlValidator().Validate("SELECT PHYS_NM FROM lens.REF_PHYS ORDER BY PHYS_NM LIMIT 5;");
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.Contains("Use SELECT TOP (n)"));
+    }
+
+    [Fact]
+    public void Hint_lists_the_table_already_in_the_query_first()
+    {
+        // P2 round 2 (3B): STDY_ID taken from ORD_DTL while STDY_HDR was in the query.
+        var result = _v.Validate("SELECT COUNT(T1.STDY_ID) FROM lens.ORD_DTL AS T1 JOIN lens.STDY_HDR s ON s.ORD_DTL_ID = T1.ORD_DTL_ID");
+        Assert.Contains("STDY_ID is in: STDY_HDR (already in your query)", Assert.Single(result.Errors));
+    }
+
+    [Fact]
+    public void Top_with_offset_is_rejected()
+    {
+        // P2 round 2 (7B): parses, but SQL Server raises Msg 10741.
+        var result = new ScriptDomSqlValidator().Validate(
+            "SELECT TOP 1 PHYS_NM FROM lens.REF_PHYS ORDER BY PHYS_NM OFFSET 1 ROWS FETCH NEXT 1 ROWS ONLY;");
+        Assert.False(result.IsValid);
+        Assert.Contains("Remove TOP", result.Errors[0]);
     }
 
     [Fact]
