@@ -88,6 +88,15 @@ public class IdentifierValidatorTests
     }
 
     [Fact]
+    public void Lookup_in_the_query_does_not_hide_the_fact_table()
+    {
+        // P4 Q27 round 2: the lookup (PRIO_LKP there, MOD_LKP here) was joined first and hid STDY_HDR.
+        var result = _v.Validate("SELECT COUNT(*) FROM lens.MOD_LKP m JOIN lens.RPT_DTL rd ON rd.MOD_CD = m.MOD_CD " +
+                                 "JOIN lens.STDY_HDR sh ON sh.STDY_ID = rd.STDY_ID");
+        Assert.Contains("Use sh.MOD_CD (from STDY_HDR) instead.", result.Errors[0]);
+    }
+
+    [Fact]
     public void Top_with_offset_is_rejected()
     {
         // P2 round 2 (7B): parses, but SQL Server raises Msg 10741.

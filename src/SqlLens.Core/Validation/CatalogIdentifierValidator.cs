@@ -73,12 +73,13 @@ public sealed class CatalogIdentifierValidator(SchemaCatalog catalog) : ISqlVali
     {
         // The column is already available from another table in the query: say which alias to use
         // instead of suggesting a new join (P4 Q27: 7B was told to join ORD_HDR although STDY_HDR was there).
-        var present = aliasToTable.FirstOrDefault(kv => !string.Equals(kv.Value.Name, used.Name, StringComparison.OrdinalIgnoreCase) &&
-                                                        Has(kv.Value, column) &&
-                                                        !string.Equals(kv.Key, kv.Value.Name, StringComparison.OrdinalIgnoreCase));
-        if (present.Value is null)
-            present = aliasToTable.FirstOrDefault(kv => !string.Equals(kv.Value.Name, used.Name, StringComparison.OrdinalIgnoreCase) && Has(kv.Value, column));
-        if (present.Value is not null && !present.Value.IsLookup)
+        // Lookups are skipped: their code column is the join key, not where facts live (P4 Q27 round 2:
+        // PRIO_LKP was found first and the hint fell back to a new join instead of naming STDY_HDR).
+        bool Offers(KeyValuePair<string, TableInfo> kv) =>
+            !string.Equals(kv.Value.Name, used.Name, StringComparison.OrdinalIgnoreCase) && !kv.Value.IsLookup && Has(kv.Value, column);
+        var present = aliasToTable.FirstOrDefault(kv => Offers(kv) && !string.Equals(kv.Key, kv.Value.Name, StringComparison.OrdinalIgnoreCase));
+        if (present.Value is null) present = aliasToTable.FirstOrDefault(Offers);
+        if (present.Value is not null)
             return $" Use {present.Key}.{column} (from {present.Value.Name}) instead.";
 
         var joined = aliasToTable.Values.Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
