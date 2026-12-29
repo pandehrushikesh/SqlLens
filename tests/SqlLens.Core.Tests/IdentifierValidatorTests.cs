@@ -79,6 +79,15 @@ public class IdentifierValidatorTests
     }
 
     [Fact]
+    public void Column_already_in_another_query_table_points_there()
+    {
+        // P4 Q27 (7B): PRIO_CD taken from RPT_DTL although STDY_HDR, also in the query, has it.
+        var result = _v.Validate("SELECT COUNT(*) FROM lens.RPT_DTL rd JOIN lens.STDY_HDR sh ON sh.STDY_ID = rd.STDY_ID WHERE rd.MOD_CD = 'CT'");
+        Assert.Contains("Use sh.MOD_CD (from STDY_HDR) instead.", result.Errors[0]);
+        Assert.DoesNotContain("Add JOIN", result.Errors[0]);
+    }
+
+    [Fact]
     public void Top_with_offset_is_rejected()
     {
         // P2 round 2 (7B): parses, but SQL Server raises Msg 10741.

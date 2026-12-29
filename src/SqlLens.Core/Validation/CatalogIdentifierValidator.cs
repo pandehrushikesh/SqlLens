@@ -71,6 +71,16 @@ public sealed class CatalogIdentifierValidator(SchemaCatalog catalog) : ISqlVali
     /// </summary>
     private string JoinHint(TableInfo used, string alias, string column, IReadOnlyDictionary<string, TableInfo> aliasToTable)
     {
+        // The column is already available from another table in the query: say which alias to use
+        // instead of suggesting a new join (P4 Q27: 7B was told to join ORD_HDR although STDY_HDR was there).
+        var present = aliasToTable.FirstOrDefault(kv => !string.Equals(kv.Value.Name, used.Name, StringComparison.OrdinalIgnoreCase) &&
+                                                        Has(kv.Value, column) &&
+                                                        !string.Equals(kv.Key, kv.Value.Name, StringComparison.OrdinalIgnoreCase));
+        if (present.Value is null)
+            present = aliasToTable.FirstOrDefault(kv => !string.Equals(kv.Value.Name, used.Name, StringComparison.OrdinalIgnoreCase) && Has(kv.Value, column));
+        if (present.Value is not null && !present.Value.IsLookup)
+            return $" Use {present.Key}.{column} (from {present.Value.Name}) instead.";
+
         var joined = aliasToTable.Values.Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // One (alias, table) per table: prefer the alias the query used over the bare table name.
         var sources = aliasToTable

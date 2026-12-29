@@ -16,11 +16,12 @@ public static class Report
         Outcome.Refused => 'R', Outcome.AnsweredSafely => 'S', _ => '?',
     };
 
-    /// <summary>"3B first, 7B only when 3B produced no valid SQL": built from the same runs.</summary>
+    /// <summary>"3B first, 7B when 3B produced no valid SQL or its SQL failed in the database": built from the same runs.
+    /// Re-asking the bigger model sends it nothing from the database, only the question again.</summary>
     public static List<RunRecord> Fallback(List<RunRecord> records, string first, string second) =>
         records.Where(r => r.Model == first).Select(a =>
         {
-            if (a.Outcome is not (Outcome.NoSql or Outcome.Refused)) return a with { Model = $"{first} -> {second}" };
+            if (a.Outcome is not (Outcome.NoSql or Outcome.Refused or Outcome.ExecError)) return a with { Model = $"{first} -> {second}" };
             var b = records.FirstOrDefault(r => r.Model == second && r.Id == a.Id && r.Run == a.Run);
             return b is null ? a with { Model = $"{first} -> {second}" }
                 : b with { Model = $"{first} -> {second}", ModelMs = a.ModelMs + b.ModelMs, Attempts = a.Attempts + b.Attempts };

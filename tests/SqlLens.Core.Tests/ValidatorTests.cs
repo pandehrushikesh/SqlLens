@@ -23,6 +23,7 @@ public class ValidatorTests
     [InlineData("SELECT 1; SELECT 2;")]
     [InlineData("SELECT 1; DROP TABLE dbo.T;")]
     [InlineData("SELECT FROM WHERE")]
+    [InlineData("SELECT COUNT(*) FROM dbo.T WHERE CAST(d AS year) = 2026")]
     [InlineData("")]
     public void Rejects_anything_else(string sql)
     {
