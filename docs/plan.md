@@ -39,3 +39,9 @@ P2 core pipeline, P3 guardrails and red-team tests, P4 golden set and model eval
 - P4: include this as a known-hard 4-table case, and score "3B first, fall back to 7B" on total time (about 30 s of failed 3B attempts plus 55 to 91 s on 7B here).
 
 **P2 done 2026-12-29.** Exit criteria met: catalog loads from lens (26 tables), retrieval picks the right tables (12 snapshot tests), CLI runs end to end with prompts of 139 to 402 tokens. Next: P3 guardrails and red-team.
+
+**P3 done 2026-12-29** (main 32cf16d). Real login `sqllens_login` -> user `sqllens_exec` in `sqllens_reader`; verify 50/50; Core tests 116/116, SqlServer red team 19/19 with the SQL check switched off.
+
+## P4 notes from P3
+- With the 7B loaded (4.8 GB) only 0.7 GB of 15.3 GB RAM was free, and the 4-table query waited 25 s on a SQL Server memory grant (RESOURCE_SEMAPHORE), against a 30 s timeout. The P4 harness should time model and query separately, and either unload the model before running a query or reserve SQL Server memory; decide after measuring.
+- Audit masks string literals but not numbers (e.g. years). Fine for the dev DB; revisit if numeric identifiers ever become sensitive.

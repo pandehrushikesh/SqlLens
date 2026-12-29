@@ -78,4 +78,5 @@ The guards, outside the model:
 - **Step 2, solution skeleton:** done (builds, 22 tests pass, CLI answers end to end).
 - **Step 3, P1 test database and seeder:** done. `rebuild` creates 32 tables and 206,896 rows in about 11 s; `verify` passes 42 of 42 checks.
 - **P2 core pipeline:** done. Catalog from `lens` with L1 values, lexical retrieval, compact prompt (139 to 402 tokens), known-identifier check.
-- **P3 guardrails and red team:** in progress.
+- **P3 guardrails and red team:** done. Verify 50/50 including the real login; tests 116 (Core) + 19 (SqlServer red team against the live DB); `--execute` works end to end with the audit log.
+- **Next: P4 golden set and model evaluation.**
