@@ -49,4 +49,5 @@ The tool refuses any database not named `SqlLens_*` and any non-local server.
 
 - **P0 feasibility:** done, go. See [docs/p0-findings.md](docs/p0-findings.md).
 - **Step 2, solution skeleton:** done (builds, 22 tests pass, CLI answers end to end).
-- **Step 3, P1 test database and seeder:** built, first run pending.
+- **Step 3, P1 test database and seeder:** done. `rebuild` creates 32 tables and 206,896 rows in about 11 s; `verify` passes 42 of 42 checks.
+- **Next: P2 core pipeline** (catalog from the `lens` schema, L1 lookup values, retrieval, cache-friendly prompt).
