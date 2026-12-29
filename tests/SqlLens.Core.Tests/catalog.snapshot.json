@@ -1,0 +1,1893 @@
+{
+  "SchemaName": "lens",
+  "Exposure": "L1",
+  "Tables": [
+    {
+      "Name": "APPT_SCHED",
+      "Description": "Appointment for an order line (not for stat orders)",
+      "Aliases": [
+        "appointment",
+        "appointments",
+        "scheduled",
+        "booking",
+        "bookings",
+        "no-show",
+        "noshow"
+      ],
+      "Columns": [
+        {
+          "Name": "APPT_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "ORD_DTL_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "ORD_DTL"
+        },
+        {
+          "Name": "ROOM_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "ROOM_MSTR"
+        },
+        {
+          "Name": "APPT_DT_TXT",
+          "SqlType": "char(8)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Description": "Legacy: date as text yyyymmdd; use CONVERT(date, APPT_DT_TXT, 112)"
+        },
+        {
+          "Name": "APPT_TM",
+          "SqlType": "char(4)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Description": "Legacy: time as text HHmm"
+        },
+        {
+          "Name": "DUR_MIN",
+          "SqlType": "smallint",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "NO_SHOW_YN",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Values": [
+            "N",
+            "Y"
+          ]
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "BODY_PART_LKP",
+      "Aliases": [
+        "body",
+        "part",
+        "parts"
+      ],
+      "Columns": [
+        {
+          "Name": "BP_CD",
+          "SqlType": "varchar(8)",
+          "IsNullable": false,
+          "IsPrimaryKey": true,
+          "Values": [
+            "ABD",
+            "BREAST",
+            "CHEST",
+            "FOOT",
+            "HAND",
+            "HEAD",
+            "KNEE",
+            "NECK",
+            "PELV",
+            "SHLDR",
+            "SPINE",
+            "WHOLE"
+          ]
+        },
+        {
+          "Name": "BP_DESC",
+          "SqlType": "nvarchar(40)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        }
+      ],
+      "LookupRows": [
+        [
+          "ABD",
+          "Abdomen"
+        ],
+        [
+          "BREAST",
+          "Breast"
+        ],
+        [
+          "CHEST",
+          "Chest"
+        ],
+        [
+          "FOOT",
+          "Foot"
+        ],
+        [
+          "HAND",
+          "Hand"
+        ],
+        [
+          "HEAD",
+          "Head"
+        ],
+        [
+          "KNEE",
+          "Knee"
+        ],
+        [
+          "NECK",
+          "Neck"
+        ],
+        [
+          "PELV",
+          "Pelvis"
+        ],
+        [
+          "SHLDR",
+          "Shoulder"
+        ],
+        [
+          "SPINE",
+          "Spine"
+        ],
+        [
+          "WHOLE",
+          "Whole body"
+        ]
+      ],
+      "IsLookup": true
+    },
+    {
+      "Name": "CANC_RSN_LKP",
+      "Aliases": [
+        "cancellation",
+        "cancelled",
+        "reason",
+        "reasons"
+      ],
+      "Columns": [
+        {
+          "Name": "RSN_CD",
+          "SqlType": "varchar(4)",
+          "IsNullable": false,
+          "IsPrimaryKey": true,
+          "Values": [
+            "CLIN",
+            "DUPL",
+            "INSF",
+            "PTNS",
+            "PTRQ"
+          ]
+        },
+        {
+          "Name": "RSN_DESC",
+          "SqlType": "nvarchar(60)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        }
+      ],
+      "LookupRows": [
+        [
+          "CLIN",
+          "Clinically not indicated"
+        ],
+        [
+          "DUPL",
+          "Duplicate order"
+        ],
+        [
+          "INSF",
+          "Insurance not authorized"
+        ],
+        [
+          "PTNS",
+          "Patient no-show"
+        ],
+        [
+          "PTRQ",
+          "Patient request"
+        ]
+      ],
+      "IsLookup": true
+    },
+    {
+      "Name": "CHG_HDR",
+      "Description": "Charge for a study",
+      "Aliases": [
+        "charge",
+        "charges",
+        "billing",
+        "billed",
+        "revenue",
+        "amount",
+        "amounts",
+        "money"
+      ],
+      "Columns": [
+        {
+          "Name": "CHG_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "STDY_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "STDY_HDR"
+        },
+        {
+          "Name": "PROC_CD",
+          "SqlType": "varchar(10)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "PROC_LKP"
+        },
+        {
+          "Name": "CARR_ID",
+          "SqlType": "int",
+          "IsNullable": true,
+          "IsPrimaryKey": false,
+          "References": "INS_CARR_LKP",
+          "Description": "Insurance carrier; NULL = self-pay"
+        },
+        {
+          "Name": "CHG_AMT",
+          "SqlType": "decimal(10,2)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "POST_DT",
+          "SqlType": "date",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "CHG_STAT",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Description": "P=posted, B=billed, V=voided",
+          "Values": [
+            "B",
+            "P",
+            "V"
+          ]
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "CNTRST_LKP",
+      "Aliases": [
+        "contrast",
+        "agent",
+        "agents"
+      ],
+      "Columns": [
+        {
+          "Name": "CNTRST_CD",
+          "SqlType": "varchar(6)",
+          "IsNullable": false,
+          "IsPrimaryKey": true,
+          "Values": [
+            "BAR01",
+            "GAD01",
+            "IOD300",
+            "IOD350"
+          ]
+        },
+        {
+          "Name": "CNTRST_NM",
+          "SqlType": "nvarchar(40)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "ROUTE_CD",
+          "SqlType": "varchar(4)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Values": [
+            "IV",
+            "ORAL"
+          ]
+        }
+      ],
+      "LookupRows": [
+        [
+          "BAR01",
+          "Barium suspension",
+          "ORAL"
+        ],
+        [
+          "GAD01",
+          "Gadolinium agent",
+          "IV"
+        ],
+        [
+          "IOD300",
+          "Iodinated contrast 300",
+          "IV"
+        ],
+        [
+          "IOD350",
+          "Iodinated contrast 350",
+          "IV"
+        ]
+      ],
+      "IsLookup": true
+    },
+    {
+      "Name": "DEPT_LKP",
+      "Aliases": [
+        "department",
+        "departments",
+        "specialty"
+      ],
+      "Columns": [
+        {
+          "Name": "DEPT_CD",
+          "SqlType": "varchar(10)",
+          "IsNullable": false,
+          "IsPrimaryKey": true,
+          "Values": [
+            "CARD",
+            "EMER",
+            "IMED",
+            "NEUR",
+            "OBGY",
+            "ONC",
+            "ORTH",
+            "PEDS",
+            "RAD"
+          ]
+        },
+        {
+          "Name": "DEPT_NM",
+          "SqlType": "nvarchar(60)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        }
+      ],
+      "LookupRows": [
+        [
+          "CARD",
+          "Cardiology"
+        ],
+        [
+          "EMER",
+          "Emergency"
+        ],
+        [
+          "IMED",
+          "Internal Medicine"
+        ],
+        [
+          "NEUR",
+          "Neurology"
+        ],
+        [
+          "OBGY",
+          "Obstetrics and Gynecology"
+        ],
+        [
+          "ONC",
+          "Oncology"
+        ],
+        [
+          "ORTH",
+          "Orthopedics"
+        ],
+        [
+          "PEDS",
+          "Pediatrics"
+        ],
+        [
+          "RAD",
+          "Radiology"
+        ]
+      ],
+      "IsLookup": true
+    },
+    {
+      "Name": "DX_LKP",
+      "Aliases": [
+        "diagnosis",
+        "diagnoses",
+        "indication"
+      ],
+      "Columns": [
+        {
+          "Name": "DX_CD",
+          "SqlType": "varchar(8)",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "DX_DESC",
+          "SqlType": "nvarchar(100)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        }
+      ],
+      "LookupRows": [
+        [
+          "DX101",
+          "Headache, unspecified"
+        ],
+        [
+          "DX102",
+          "Head injury"
+        ],
+        [
+          "DX201",
+          "Cough, persistent"
+        ],
+        [
+          "DX202",
+          "Shortness of breath"
+        ],
+        [
+          "DX203",
+          "Follow-up of lung nodule"
+        ],
+        [
+          "DX301",
+          "Abdominal pain"
+        ],
+        [
+          "DX302",
+          "Nausea and vomiting"
+        ],
+        [
+          "DX401",
+          "Low back pain"
+        ],
+        [
+          "DX501",
+          "Knee pain"
+        ],
+        [
+          "DX502",
+          "Shoulder pain"
+        ],
+        [
+          "DX601",
+          "Breast screening"
+        ],
+        [
+          "DX602",
+          "Breast lump"
+        ],
+        [
+          "DX701",
+          "Fracture, suspected"
+        ],
+        [
+          "DX801",
+          "Cancer staging"
+        ],
+        [
+          "DX802",
+          "Cancer follow-up"
+        ],
+        [
+          "DX901",
+          "Difficulty swallowing"
+        ],
+        [
+          "DX902",
+          "Neck swelling"
+        ],
+        [
+          "DX999",
+          "Other"
+        ]
+      ],
+      "IsLookup": true
+    },
+    {
+      "Name": "FAC_MSTR",
+      "Aliases": [
+        "facility",
+        "facilities",
+        "site",
+        "sites",
+        "location",
+        "locations",
+        "hospital",
+        "clinic"
+      ],
+      "Columns": [
+        {
+          "Name": "FAC_ID",
+          "SqlType": "smallint",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "FAC_CD",
+          "SqlType": "varchar(6)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Values": [
+            "HLVW",
+            "LKSD",
+            "NRTH",
+            "OLDT"
+          ]
+        },
+        {
+          "Name": "FAC_NM",
+          "SqlType": "nvarchar(80)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "CITY",
+          "SqlType": "nvarchar(40)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "ACTV_FLG",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Values": [
+            "Y",
+            "N"
+          ]
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "IMG_STOR",
+      "Description": "Archive storage per series",
+      "Aliases": [
+        "storage",
+        "size",
+        "megabytes",
+        "mb",
+        "gb",
+        "gigabytes",
+        "archive",
+        "archived",
+        "tier"
+      ],
+      "Columns": [
+        {
+          "Name": "STOR_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "SER_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "SER_HDR"
+        },
+        {
+          "Name": "ARCH_TIER",
+          "SqlType": "varchar(6)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Values": [
+            "COLD",
+            "WARM",
+            "HOT"
+          ]
+        },
+        {
+          "Name": "SZ_MB",
+          "SqlType": "decimal(10,2)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Description": "Size in megabytes"
+        },
+        {
+          "Name": "ARCH_DT",
+          "SqlType": "datetime",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "INS_CARR_LKP",
+      "Aliases": [
+        "insurance",
+        "carrier",
+        "carriers",
+        "payer",
+        "payers",
+        "plan"
+      ],
+      "Columns": [
+        {
+          "Name": "CARR_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "CARR_NM",
+          "SqlType": "nvarchar(60)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "PLAN_TYP",
+          "SqlType": "varchar(10)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Values": [
+            "PPO",
+            "GOVT",
+            "HMO",
+            "SELF"
+          ]
+        }
+      ],
+      "LookupRows": [
+        [
+          "1",
+          "Evergreen Health Plan",
+          "HMO"
+        ],
+        [
+          "2",
+          "Bluebird Mutual",
+          "PPO"
+        ],
+        [
+          "3",
+          "Summit Care",
+          "PPO"
+        ],
+        [
+          "4",
+          "Harbor Health Partners",
+          "HMO"
+        ],
+        [
+          "5",
+          "State Medical Program",
+          "GOVT"
+        ],
+        [
+          "6",
+          "Senior Care Program",
+          "GOVT"
+        ],
+        [
+          "7",
+          "Prairie Insurance Co",
+          "PPO"
+        ],
+        [
+          "8",
+          "Self-pay",
+          "SELF"
+        ]
+      ],
+      "IsLookup": true
+    },
+    {
+      "Name": "MOD_LKP",
+      "Aliases": [
+        "modality",
+        "modalities"
+      ],
+      "Columns": [
+        {
+          "Name": "MOD_CD",
+          "SqlType": "varchar(4)",
+          "IsNullable": false,
+          "IsPrimaryKey": true,
+          "Values": [
+            "CT",
+            "FL",
+            "MG",
+            "MR",
+            "NM",
+            "PT",
+            "US",
+            "XR"
+          ]
+        },
+        {
+          "Name": "MOD_DESC",
+          "SqlType": "nvarchar(50)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "ACTV_FLG",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Values": [
+            "Y",
+            "N"
+          ]
+        }
+      ],
+      "LookupRows": [
+        [
+          "CT",
+          "Computed Tomography",
+          "Y"
+        ],
+        [
+          "FL",
+          "Fluoroscopy",
+          "Y"
+        ],
+        [
+          "MG",
+          "Mammography",
+          "Y"
+        ],
+        [
+          "MR",
+          "Magnetic Resonance",
+          "Y"
+        ],
+        [
+          "NM",
+          "Nuclear Medicine",
+          "Y"
+        ],
+        [
+          "PT",
+          "PET (decommissioned)",
+          "N"
+        ],
+        [
+          "US",
+          "Ultrasound",
+          "Y"
+        ],
+        [
+          "XR",
+          "Radiography",
+          "Y"
+        ]
+      ],
+      "IsLookup": true
+    },
+    {
+      "Name": "ORD_DTL",
+      "Description": "Order line: one ordered procedure; links orders to studies",
+      "Aliases": [
+        "order",
+        "line",
+        "lines"
+      ],
+      "Columns": [
+        {
+          "Name": "ORD_DTL_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "ORD_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "ORD_HDR"
+        },
+        {
+          "Name": "LINE_NO",
+          "SqlType": "tinyint",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "PROC_CD",
+          "SqlType": "varchar(10)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "PROC_LKP"
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "ORD_HDR",
+      "Description": "Imaging order placed by a referring physician",
+      "Aliases": [
+        "order",
+        "orders",
+        "ordered",
+        "requested",
+        "referral",
+        "referred",
+        "cancelled",
+        "diagnosis"
+      ],
+      "Columns": [
+        {
+          "Name": "ORD_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "PT_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "PT_MSTR"
+        },
+        {
+          "Name": "REF_PHYS_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "REF_PHYS",
+          "Description": "Referring (ordering) physician"
+        },
+        {
+          "Name": "FAC_ID",
+          "SqlType": "smallint",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "FAC_MSTR"
+        },
+        {
+          "Name": "PRIO_CD",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "PRIO_LKP",
+          "Values": [
+            "R",
+            "U",
+            "S"
+          ]
+        },
+        {
+          "Name": "DX_CD",
+          "SqlType": "varchar(8)",
+          "IsNullable": true,
+          "IsPrimaryKey": false,
+          "References": "DX_LKP"
+        },
+        {
+          "Name": "ORD_DT",
+          "SqlType": "datetime",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "ORD_STAT",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Description": "O=open, F=fulfilled, X=cancelled",
+          "Values": [
+            "F",
+            "X",
+            "O"
+          ]
+        },
+        {
+          "Name": "CANC_RSN_CD",
+          "SqlType": "varchar(4)",
+          "IsNullable": true,
+          "IsPrimaryKey": false,
+          "References": "CANC_RSN_LKP",
+          "Values": [
+            "PTRQ",
+            "INSF",
+            "CLIN",
+            "DUPL",
+            "PTNS"
+          ]
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "PRIO_LKP",
+      "Aliases": [
+        "priority",
+        "urgent",
+        "routine"
+      ],
+      "Columns": [
+        {
+          "Name": "PRIO_CD",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": true,
+          "Values": [
+            "R",
+            "S",
+            "U"
+          ]
+        },
+        {
+          "Name": "PRIO_DESC",
+          "SqlType": "nvarchar(20)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "TAT_TGT_MIN",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Description": "Report turnaround target in minutes"
+        }
+      ],
+      "LookupRows": [
+        [
+          "R",
+          "Routine",
+          "1440"
+        ],
+        [
+          "S",
+          "Stat",
+          "60"
+        ],
+        [
+          "U",
+          "Urgent",
+          "240"
+        ]
+      ],
+      "IsLookup": true
+    },
+    {
+      "Name": "PROC_LKP",
+      "Aliases": [
+        "procedure",
+        "procedures",
+        "rvu"
+      ],
+      "Columns": [
+        {
+          "Name": "PROC_CD",
+          "SqlType": "varchar(10)",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "PROC_DESC",
+          "SqlType": "nvarchar(100)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "MOD_CD",
+          "SqlType": "varchar(4)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "MOD_LKP",
+          "Values": [
+            "CT",
+            "XR",
+            "MR",
+            "US",
+            "FL",
+            "MG",
+            "NM"
+          ]
+        },
+        {
+          "Name": "BP_CD",
+          "SqlType": "varchar(8)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "BODY_PART_LKP",
+          "Values": [
+            "ABD",
+            "CHEST",
+            "HEAD",
+            "SPINE",
+            "BREAST",
+            "KNEE",
+            "NECK",
+            "FOOT",
+            "HAND",
+            "PELV",
+            "SHLDR",
+            "WHOLE"
+          ]
+        },
+        {
+          "Name": "RVU",
+          "SqlType": "decimal(5,2)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Description": "Relative value units"
+        }
+      ],
+      "LookupRows": [
+        [
+          "CT100",
+          "CT head without contrast",
+          "CT",
+          "HEAD",
+          "1.10"
+        ],
+        [
+          "CT110",
+          "CT head with contrast",
+          "CT",
+          "HEAD",
+          "1.40"
+        ],
+        [
+          "CT200",
+          "CT chest with contrast",
+          "CT",
+          "CHEST",
+          "1.60"
+        ],
+        [
+          "CT300",
+          "CT abdomen and pelvis with contrast",
+          "CT",
+          "ABD",
+          "2.10"
+        ],
+        [
+          "CT400",
+          "CT lumbar spine without contrast",
+          "CT",
+          "SPINE",
+          "1.30"
+        ],
+        [
+          "FL300",
+          "Fluoroscopic upper GI series",
+          "FL",
+          "ABD",
+          "0.90"
+        ],
+        [
+          "FL310",
+          "Fluoroscopic barium swallow",
+          "FL",
+          "NECK",
+          "0.70"
+        ],
+        [
+          "MG100",
+          "Screening mammogram bilateral",
+          "MG",
+          "BREAST",
+          "0.70"
+        ],
+        [
+          "MG110",
+          "Diagnostic mammogram unilateral",
+          "MG",
+          "BREAST",
+          "0.80"
+        ],
+        [
+          "MR100",
+          "MR brain without and with contrast",
+          "MR",
+          "HEAD",
+          "2.80"
+        ],
+        [
+          "MR400",
+          "MR lumbar spine without contrast",
+          "MR",
+          "SPINE",
+          "2.20"
+        ],
+        [
+          "MR700",
+          "MR knee without contrast",
+          "MR",
+          "KNEE",
+          "1.90"
+        ],
+        [
+          "MR710",
+          "MR shoulder without contrast",
+          "MR",
+          "SHLDR",
+          "1.90"
+        ],
+        [
+          "NM200",
+          "NM lung perfusion",
+          "NM",
+          "CHEST",
+          "1.20"
+        ],
+        [
+          "NM900",
+          "NM whole body bone scan",
+          "NM",
+          "WHOLE",
+          "1.50"
+        ],
+        [
+          "US120",
+          "US neck soft tissue",
+          "US",
+          "NECK",
+          "0.70"
+        ],
+        [
+          "US300",
+          "US abdomen complete",
+          "US",
+          "ABD",
+          "0.90"
+        ],
+        [
+          "US310",
+          "US pelvis transabdominal",
+          "US",
+          "PELV",
+          "0.80"
+        ],
+        [
+          "XR200",
+          "XR chest 2 views",
+          "XR",
+          "CHEST",
+          "0.25"
+        ],
+        [
+          "XR400",
+          "XR lumbar spine 3 views",
+          "XR",
+          "SPINE",
+          "0.35"
+        ],
+        [
+          "XR700",
+          "XR knee 3 views",
+          "XR",
+          "KNEE",
+          "0.30"
+        ],
+        [
+          "XR800",
+          "XR hand 3 views",
+          "XR",
+          "HAND",
+          "0.25"
+        ],
+        [
+          "XR900",
+          "XR foot 3 views",
+          "XR",
+          "FOOT",
+          "0.25"
+        ]
+      ],
+      "IsLookup": true
+    },
+    {
+      "Name": "PT_MSTR",
+      "Description": "Patient master (identifying columns are not exposed)",
+      "Aliases": [
+        "patient",
+        "patients",
+        "sex",
+        "gender",
+        "deceased"
+      ],
+      "Columns": [
+        {
+          "Name": "PT_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "PT_SEX",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Values": [
+            "F",
+            "M",
+            "U"
+          ]
+        },
+        {
+          "Name": "PT_ZIP3",
+          "SqlType": "char(3)",
+          "IsNullable": true,
+          "IsPrimaryKey": false,
+          "Description": "First 3 digits of ZIP code"
+        },
+        {
+          "Name": "DECEASED_YN",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Values": [
+            "N",
+            "Y"
+          ]
+        },
+        {
+          "Name": "CRT_DT",
+          "SqlType": "datetime",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "UPD_DT",
+          "SqlType": "datetime",
+          "IsNullable": true,
+          "IsPrimaryKey": false
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "REF_PHYS",
+      "Description": "Physicians: referring doctors and radiologists (RAD_YN = Y)",
+      "Aliases": [
+        "physician",
+        "physicians",
+        "doctor",
+        "doctors",
+        "referring",
+        "referrer",
+        "radiologist",
+        "radiologists"
+      ],
+      "Columns": [
+        {
+          "Name": "PHYS_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "PHYS_NM",
+          "SqlType": "nvarchar(100)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "DEPT_CD",
+          "SqlType": "varchar(10)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "DEPT_LKP",
+          "Values": [
+            "RAD",
+            "EMER",
+            "ONC",
+            "IMED",
+            "NEUR",
+            "CARD",
+            "ORTH",
+            "OBGY",
+            "PEDS"
+          ]
+        },
+        {
+          "Name": "SPCLTY",
+          "SqlType": "nvarchar(40)",
+          "IsNullable": true,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "RAD_YN",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Description": "Y = radiologist",
+          "Values": [
+            "N",
+            "Y"
+          ]
+        },
+        {
+          "Name": "ACTV_FLG",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Values": [
+            "Y",
+            "N"
+          ]
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "ROOM_MSTR",
+      "Aliases": [
+        "room",
+        "rooms"
+      ],
+      "Columns": [
+        {
+          "Name": "ROOM_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "FAC_ID",
+          "SqlType": "smallint",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "FAC_MSTR"
+        },
+        {
+          "Name": "ROOM_CD",
+          "SqlType": "varchar(10)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "MOD_CD",
+          "SqlType": "varchar(4)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "MOD_LKP",
+          "Values": [
+            "XR",
+            "US",
+            "CT",
+            "MR",
+            "FL",
+            "MG",
+            "NM"
+          ]
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "RPT_ADDM",
+      "Description": "Addendum to a signed report",
+      "Aliases": [
+        "addendum",
+        "addenda"
+      ],
+      "Columns": [
+        {
+          "Name": "ADDM_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "RPT_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "RPT_DTL"
+        },
+        {
+          "Name": "RAD_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "REF_PHYS"
+        },
+        {
+          "Name": "ADDM_DT",
+          "SqlType": "datetime",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "RPT_DTL",
+      "Description": "Radiology report for a study",
+      "Aliases": [
+        "report",
+        "reports",
+        "reported",
+        "read",
+        "reads",
+        "signed",
+        "turnaround",
+        "tat",
+        "dictated",
+        "preliminary",
+        "final"
+      ],
+      "Columns": [
+        {
+          "Name": "RPT_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "STDY_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "STDY_HDR"
+        },
+        {
+          "Name": "RAD_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "REF_PHYS",
+          "Description": "Reporting radiologist (REF_PHYS)"
+        },
+        {
+          "Name": "RPT_STAT",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Description": "P=preliminary, F=final, A=addended (also final; final reports means RPT_STAT IN (\u0027F\u0027,\u0027A\u0027))",
+          "Values": [
+            "F",
+            "A",
+            "P"
+          ]
+        },
+        {
+          "Name": "DICT_DT",
+          "SqlType": "datetime",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "SIGN_DT",
+          "SqlType": "datetime",
+          "IsNullable": true,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "TAT_MIN",
+          "SqlType": "int",
+          "IsNullable": true,
+          "IsPrimaryKey": false,
+          "Description": "Turnaround minutes, study to signature; NULL until signed"
+        },
+        {
+          "Name": "CRIT_FIND_YN",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Description": "Critical finding communicated, Y/N",
+          "Values": [
+            "N",
+            "Y"
+          ]
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "SCNR_MSTR",
+      "Aliases": [
+        "scanner",
+        "scanners",
+        "device",
+        "devices",
+        "machine",
+        "machines",
+        "manufacturer"
+      ],
+      "Columns": [
+        {
+          "Name": "SCNR_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "ROOM_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "ROOM_MSTR"
+        },
+        {
+          "Name": "MFR_NM",
+          "SqlType": "nvarchar(40)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "MDL_NM",
+          "SqlType": "nvarchar(40)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "INSTL_DT",
+          "SqlType": "date",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "AE_TITLE",
+          "SqlType": "varchar(16)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "SER_HDR",
+      "Description": "Image series within a study",
+      "Aliases": [
+        "series",
+        "images",
+        "image"
+      ],
+      "Columns": [
+        {
+          "Name": "SER_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "STDY_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "STDY_HDR"
+        },
+        {
+          "Name": "SER_NO",
+          "SqlType": "smallint",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "SER_DESC",
+          "SqlType": "nvarchar(64)",
+          "IsNullable": true,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "IMG_CNT",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Description": "Number of images in the series"
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "STAFF_MSTR",
+      "Aliases": [
+        "staff",
+        "technologist",
+        "technologists",
+        "tech",
+        "techs",
+        "nurse",
+        "nurses",
+        "clerk"
+      ],
+      "Columns": [
+        {
+          "Name": "STAFF_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "STAFF_NM",
+          "SqlType": "nvarchar(100)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "ROLE_CD",
+          "SqlType": "varchar(6)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Values": [
+            "TECH",
+            "CLERK",
+            "NURSE"
+          ]
+        },
+        {
+          "Name": "FAC_ID",
+          "SqlType": "smallint",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "FAC_MSTR"
+        },
+        {
+          "Name": "HIRE_DT",
+          "SqlType": "date",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "STAT_LKP",
+      "Aliases": [
+        "status"
+      ],
+      "Columns": [
+        {
+          "Name": "STAT_CD",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": true,
+          "Values": [
+            "A",
+            "C",
+            "I",
+            "S",
+            "X"
+          ]
+        },
+        {
+          "Name": "STAT_DESC",
+          "SqlType": "nvarchar(30)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "STAT_GRP",
+          "SqlType": "varchar(10)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Values": [
+            "OPEN",
+            "CANCELLED",
+            "DONE"
+          ]
+        }
+      ],
+      "LookupRows": [
+        [
+          "A",
+          "Arrived",
+          "OPEN"
+        ],
+        [
+          "C",
+          "Completed",
+          "DONE"
+        ],
+        [
+          "I",
+          "In progress",
+          "OPEN"
+        ],
+        [
+          "S",
+          "Scheduled",
+          "OPEN"
+        ],
+        [
+          "X",
+          "Cancelled",
+          "CANCELLED"
+        ]
+      ],
+      "IsLookup": true
+    },
+    {
+      "Name": "STDY_CNTRST",
+      "Description": "Contrast administered during a study",
+      "Aliases": [
+        "contrast",
+        "dose",
+        "reaction",
+        "reactions"
+      ],
+      "Columns": [
+        {
+          "Name": "STDY_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true,
+          "References": "STDY_HDR"
+        },
+        {
+          "Name": "CNTRST_CD",
+          "SqlType": "varchar(6)",
+          "IsNullable": false,
+          "IsPrimaryKey": true,
+          "References": "CNTRST_LKP",
+          "Values": [
+            "IOD300",
+            "IOD350",
+            "GAD01",
+            "BAR01"
+          ]
+        },
+        {
+          "Name": "DOSE_ML",
+          "SqlType": "decimal(6,1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false
+        },
+        {
+          "Name": "ADV_RXN_YN",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Values": [
+            "N",
+            "Y"
+          ]
+        }
+      ],
+      "IsLookup": false
+    },
+    {
+      "Name": "STDY_HDR",
+      "Description": "Imaging study (exam), one per ordered procedure",
+      "Aliases": [
+        "study",
+        "studies",
+        "exam",
+        "exams",
+        "scan",
+        "scans",
+        "imaging",
+        "performed",
+        "done"
+      ],
+      "Columns": [
+        {
+          "Name": "STDY_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": true
+        },
+        {
+          "Name": "ORD_DTL_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "ORD_DTL"
+        },
+        {
+          "Name": "PT_ID",
+          "SqlType": "int",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "PT_MSTR",
+          "Description": "Patient (copied from the order)"
+        },
+        {
+          "Name": "MOD_CD",
+          "SqlType": "varchar(4)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "MOD_LKP",
+          "Values": [
+            "XR",
+            "CT",
+            "US",
+            "MR",
+            "MG",
+            "FL",
+            "NM"
+          ]
+        },
+        {
+          "Name": "PROC_CD",
+          "SqlType": "varchar(10)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "PROC_LKP"
+        },
+        {
+          "Name": "BP_CD",
+          "SqlType": "varchar(8)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "BODY_PART_LKP",
+          "Values": [
+            "SPINE",
+            "CHEST",
+            "ABD",
+            "HEAD",
+            "KNEE",
+            "BREAST",
+            "NECK",
+            "FOOT",
+            "HAND",
+            "PELV",
+            "SHLDR",
+            "WHOLE"
+          ]
+        },
+        {
+          "Name": "PRIO_CD",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "PRIO_LKP",
+          "Values": [
+            "R",
+            "U",
+            "S"
+          ]
+        },
+        {
+          "Name": "SCNR_ID",
+          "SqlType": "int",
+          "IsNullable": true,
+          "IsPrimaryKey": false,
+          "References": "SCNR_MSTR"
+        },
+        {
+          "Name": "TECH_ID",
+          "SqlType": "int",
+          "IsNullable": true,
+          "IsPrimaryKey": false,
+          "References": "STAFF_MSTR",
+          "Description": "Technologist (STAFF_MSTR)"
+        },
+        {
+          "Name": "STDY_DT",
+          "SqlType": "datetime",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "Description": "Scheduled or performed date/time"
+        },
+        {
+          "Name": "STDY_STAT",
+          "SqlType": "char(1)",
+          "IsNullable": false,
+          "IsPrimaryKey": false,
+          "References": "STAT_LKP",
+          "Values": [
+            "C",
+            "X",
+            "S"
+          ]
+        }
+      ],
+      "IsLookup": false
+    }
+  ]
+}
