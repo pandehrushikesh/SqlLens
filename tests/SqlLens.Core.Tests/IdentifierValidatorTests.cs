@@ -70,6 +70,15 @@ public class IdentifierValidatorTests
     }
 
     [Fact]
+    public void Join_hint_starts_from_any_table_in_the_query()
+    {
+        // P2 round 4 (3B): REF_PHYS_ID taken from STDY_HDR; ORD_HDR is one hop from ORD_DTL, not STDY_HDR.
+        var result = _v.Validate(
+            "SELECT T3.REF_PHYS_ID FROM lens.ORD_DTL AS T1 JOIN lens.STDY_HDR AS T3 ON T1.ORD_DTL_ID = T3.ORD_DTL_ID");
+        Assert.Contains("Add JOIN lens.ORD_HDR ON T1.ORD_ID = ORD_HDR.ORD_ID", result.Errors[0]);
+    }
+
+    [Fact]
     public void Top_with_offset_is_rejected()
     {
         // P2 round 2 (7B): parses, but SQL Server raises Msg 10741.

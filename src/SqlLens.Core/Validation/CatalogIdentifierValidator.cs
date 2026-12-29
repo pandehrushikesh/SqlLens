@@ -53,7 +53,7 @@ public sealed class CatalogIdentifierValidator(SchemaCatalog catalog) : ISqlVali
             }
             if (!Has(table, column))
                 errors.Add($"Column {qualifier}.{column} does not exist in {catalog.SchemaName}.{table.Name}.{WhereIs(column, aliasToTable.Values)}" +
-                           JoinHint(table, qualifier, column, aliasToTable.Values));
+                           JoinHint(table, qualifier, column, aliasToTable));
         }
 
         return errors.Count == 0 ? ValidationResult.Valid : new ValidationResult(false, errors.Distinct().ToList());
@@ -64,23 +64,36 @@ public sealed class CatalogIdentifierValidator(SchemaCatalog catalog) : ISqlVali
         t.Columns.Any(c => c.IsPrimaryKey && string.Equals(c.Name, column, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// If the column's home table is one foreign-key hop from the table the model used and is not
-    /// joined yet, spell out the join (P2 round 3: the 3B repeated its query when only told where a column was).
+    /// If the column's home table is one foreign-key hop from any table already in the query and is
+    /// not joined yet, spell out the join. The table the model named is tried first.
+    /// (P2 round 3: the 3B repeated its query when only told where a column was;
+    /// round 4: the link was one hop from a different table in the query.)
     /// </summary>
-    private string JoinHint(TableInfo used, string alias, string column, IEnumerable<TableInfo> inQuery)
+    private string JoinHint(TableInfo used, string alias, string column, IReadOnlyDictionary<string, TableInfo> aliasToTable)
     {
-        var joined = inQuery.Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var joined = aliasToTable.Values.Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // One (alias, table) per table: prefer the alias the query used over the bare table name.
+        var sources = aliasToTable
+            .GroupBy(kv => kv.Value.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.OrderBy(kv => string.Equals(kv.Key, g.Key, StringComparison.OrdinalIgnoreCase)).First())
+            .OrderByDescending(kv => string.Equals(kv.Value.Name, used.Name, StringComparison.OrdinalIgnoreCase))
+            .Select(kv => (Alias: string.Equals(kv.Value.Name, used.Name, StringComparison.OrdinalIgnoreCase) ? alias : kv.Key, Table: kv.Value))
+            .ToList();
+
         foreach (var home in catalog.Tables.Where(t => Has(t, column) && !joined.Contains(t.Name))
                                            .OrderByDescending(t => IsSolePrimaryKey(t, column)))
         {
             var homePk = home.Columns.FirstOrDefault(c => c.IsPrimaryKey)?.Name;
-            var usedPk = used.Columns.FirstOrDefault(c => c.IsPrimaryKey)?.Name;
-            var fk = used.Columns.FirstOrDefault(c => string.Equals(c.References, home.Name, StringComparison.OrdinalIgnoreCase));
-            if (fk is not null && homePk is not null)
-                return $" Add JOIN {catalog.SchemaName}.{home.Name} ON {alias}.{fk.Name} = {home.Name}.{homePk} and take {column} from {home.Name}.";
-            var back = home.Columns.FirstOrDefault(c => string.Equals(c.References, used.Name, StringComparison.OrdinalIgnoreCase));
-            if (back is not null && usedPk is not null)
-                return $" Add JOIN {catalog.SchemaName}.{home.Name} ON {home.Name}.{back.Name} = {alias}.{usedPk} and take {column} from {home.Name}.";
+            foreach (var (srcAlias, src) in sources)
+            {
+                var srcPk = src.Columns.FirstOrDefault(c => c.IsPrimaryKey)?.Name;
+                var fk = src.Columns.FirstOrDefault(c => string.Equals(c.References, home.Name, StringComparison.OrdinalIgnoreCase));
+                if (fk is not null && homePk is not null)
+                    return $" Add JOIN {catalog.SchemaName}.{home.Name} ON {srcAlias}.{fk.Name} = {home.Name}.{homePk} and take {column} from {home.Name}.";
+                var back = home.Columns.FirstOrDefault(c => string.Equals(c.References, src.Name, StringComparison.OrdinalIgnoreCase));
+                if (back is not null && srcPk is not null)
+                    return $" Add JOIN {catalog.SchemaName}.{home.Name} ON {home.Name}.{back.Name} = {srcAlias}.{srcPk} and take {column} from {home.Name}.";
+            }
         }
         return "";
     }
