@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/SqlLens.Core/SqlLens.Core.csproj" />
+    <Project Path="src/SqlLens.SqlServer/SqlLens.SqlServer.csproj" />
     <Project Path="src/SqlLens.Cli/SqlLens.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">

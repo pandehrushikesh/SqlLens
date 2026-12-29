@@ -1,48 +1,86 @@
 // SqlLens CLI (thin host). Turns a plain-English question into a validated T-SQL SELECT.
-// It only prints the SQL. Nothing is executed against a database yet.
+// It only prints the SQL. Nothing is executed against the database yet.
 //
 //   dotnet run --project src/SqlLens.Cli -- "How many completed CT studies were done in 2026?"
-//   dotnet run --project src/SqlLens.Cli -- --model qwen2.5-coder:7b "..."
+//   dotnet run --project src/SqlLens.Cli -- --show-context "..."        print the schema slice sent to the model
+//   dotnet run --project src/SqlLens.Cli -- --export-catalog catalog.json
+//
+// Options: --model qwen2.5-coder:3b  --ollama http://localhost:11434  --exposure L1|L0
+//          --connection "<SQL Server connection string>"  --schema-file path (use a DDL file instead of the DB)
 
+using System.Diagnostics;
 using OllamaSharp;
+using SqlLens.Core.Catalog;
 using SqlLens.Core.Pipeline;
 using SqlLens.Core.Schema;
 using SqlLens.Core.Validation;
+using SqlLens.SqlServer;
 
 string model = "qwen2.5-coder:3b";
 string ollamaUrl = "http://localhost:11434";
-string schemaPath = Path.Combine("schema", "dev-schema.sql");
+string connection = "Server=localhost;Database=SqlLens_Dev;Integrated Security=True;TrustServerCertificate=True;Encrypt=False";
+string? schemaFile = null, exportPath = null;
+var exposure = ExposureLevel.L1;
+bool showContext = false;
 var questionParts = new List<string>();
 
 for (int i = 0; i < args.Length; i++)
 {
+    string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"Missing value for {args[i]}");
     switch (args[i])
     {
-        case "--model" when i + 1 < args.Length: model = args[++i]; break;
-        case "--ollama" when i + 1 < args.Length: ollamaUrl = args[++i]; break;
-        case "--schema" when i + 1 < args.Length: schemaPath = args[++i]; break;
+        case "--model": model = Next(); break;
+        case "--ollama": ollamaUrl = Next(); break;
+        case "--connection": connection = Next(); break;
+        case "--schema-file": schemaFile = Next(); break;
+        case "--exposure": exposure = Enum.Parse<ExposureLevel>(Next(), ignoreCase: true); break;
+        case "--show-context": showContext = true; break;
+        case "--export-catalog": exportPath = Next(); break;
         default: questionParts.Add(args[i]); break;
     }
+}
+
+ISchemaProvider schemaProvider;
+if (schemaFile is not null)
+{
+    schemaProvider = new FileSchemaProvider(schemaFile);
+}
+else
+{
+    var sw = Stopwatch.StartNew();
+    var catalog = await new CatalogLoader(connection).LoadAsync(exposure);
+    Console.Error.WriteLine($"-- catalog: {catalog.Tables.Count} tables from schema '{catalog.SchemaName}', exposure {catalog.Exposure}, {sw.Elapsed.TotalSeconds:F1} s");
+    if (exportPath is not null)
+    {
+        await File.WriteAllTextAsync(exportPath, catalog.ToJson());
+        Console.Error.WriteLine($"-- wrote {Path.GetFullPath(exportPath)}");
+        return 0;
+    }
+    schemaProvider = new CatalogSchemaProvider(catalog);
 }
 
 var question = string.Join(' ', questionParts).Trim();
 if (question.Length == 0)
 {
-    Console.Error.WriteLine("Usage: sqllens [--model name] [--ollama url] [--schema path] \"your question\"");
+    Console.Error.WriteLine("Usage: sqllens [--model name] [--exposure L1|L0] [--show-context] [--connection cs | --schema-file path] \"your question\"");
+    Console.Error.WriteLine("       sqllens --export-catalog catalog.json");
     return 2;
 }
-if (!File.Exists(schemaPath))
+
+if (showContext)
 {
-    Console.Error.WriteLine($"Schema file not found: {Path.GetFullPath(schemaPath)}. Run from the repo root or pass --schema.");
-    return 2;
+    var context = await schemaProvider.GetSchemaContextAsync(question);
+    Console.Error.WriteLine($"-- schema context ({context.Length} chars, roughly {context.Length / 4} tokens):");
+    Console.Error.WriteLine(context);
+    Console.Error.WriteLine("--");
 }
 
 using var chatClient = new OllamaApiClient(new Uri(ollamaUrl), model);
-var pipeline = new SqlLensPipeline(chatClient, new FileSchemaProvider(schemaPath), new ScriptDomSqlValidator());
+var pipeline = new SqlLensPipeline(chatClient, schemaProvider, new ScriptDomSqlValidator());
 
-var started = DateTime.UtcNow;
+var timer = Stopwatch.StartNew();
 var result = await pipeline.AskAsync(question);
-var seconds = (DateTime.UtcNow - started).TotalSeconds;
+var seconds = timer.Elapsed.TotalSeconds;
 
 if (result.Succeeded)
 {

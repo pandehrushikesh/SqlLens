@@ -13,7 +13,8 @@ public static class PromptBuilder
     public const string SystemPrompt =
         "You are a T-SQL assistant for Microsoft SQL Server. " +
         "Write exactly one read-only SELECT statement that answers the question. " +
-        "Use only the tables and columns in the schema. " +
+        "Use only the tables and columns in the schema, and qualify every table with its schema exactly as shown (for example lens.STDY_HDR). " +
+        "Columns marked -> reference another table's primary key. Use the listed values and lookup rows to map words to codes. " +
         "Select only the columns needed to answer; prefer names over ids when a name column exists. " +
         "Do not add date filters unless the question asks for a time period. " +
         "When the question names a specific year or date, use it as a literal; use GETDATE() only for " +
@@ -26,7 +27,7 @@ public static class PromptBuilder
         var messages = new List<ChatMessage>
         {
             new(ChatRole.System, SystemPrompt),
-            new(ChatRole.User, $"Schema:\n```sql\n{schemaContext}\n```\n\nQuestion: {question}")
+            new(ChatRole.User, $"Schema:\n```\n{schemaContext}\n```\n\nQuestion: {question}")
         };
 
         // Retries: show the model its previous answer and what was wrong with it.

@@ -14,6 +14,7 @@ See [docs/plan.md](docs/plan.md) for phases and exit criteria.
 
 ```
 src/SqlLens.Core         the pipeline as a library (no host dependencies)
+src/SqlLens.SqlServer    SQL Server specifics: catalog loader (reads the lens schema, L1 values)
 src/SqlLens.Cli          thin CLI host (Ollama via OllamaSharp)
 tests/SqlLens.Core.Tests xUnit v3 tests, using a scripted fake LLM
 tools/SqlLens.DevDb      P1 test database: 32-table invented imaging schema, Bogus seeder, reader role
@@ -29,7 +30,11 @@ The LLM sits behind `Microsoft.Extensions.AI.IChatClient`, so models and provide
 dotnet build
 dotnet test
 dotnet run --project src/SqlLens.Cli -- "How many completed CT studies were done in 2026?"
+dotnet run --project src/SqlLens.Cli -- --show-context --model qwen2.5-coder:7b "Top 5 radiologists by final reports in the last 30 days"
 ```
+
+The CLI loads the catalog from `SqlLens_Dev` (the `lens` schema only), picks the tables relevant to the
+question, and sends a compact schema slice with lookup values (exposure L1; `--exposure L0` for schema only).
 
 The CLI prints the SQL only. Nothing is executed yet.
 

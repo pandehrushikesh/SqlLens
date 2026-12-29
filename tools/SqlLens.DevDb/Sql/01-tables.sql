@@ -319,6 +319,89 @@ GO
 DROP PROCEDURE dbo.usp_MarkSensitive;
 GO
 
+------------------------------------------------------------------------------------------------
+-- Descriptions (MS_Description) and search aliases (SqlLens_Aliases) for the SqlLens catalog.
+-- Descriptions carry the meaning of codes that have no lookup table. Aliases are the words
+-- people use for a table; retrieval matches questions against them.
+------------------------------------------------------------------------------------------------
+CREATE OR ALTER PROCEDURE dbo.usp_Meta @tbl sysname, @col sysname = NULL, @name sysname, @val nvarchar(400)
+AS
+BEGIN
+    IF @col IS NULL
+        EXEC sys.sp_addextendedproperty @name = @name, @value = @val,
+             @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = @tbl;
+    ELSE
+        EXEC sys.sp_addextendedproperty @name = @name, @value = @val,
+             @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = @tbl,
+             @level2type = N'COLUMN', @level2name = @col;
+END
+GO
+
+-- Table descriptions and aliases
+EXEC dbo.usp_Meta 'STDY_HDR', NULL, 'MS_Description', N'Imaging study (exam), one per ordered procedure';
+EXEC dbo.usp_Meta 'STDY_HDR', NULL, 'SqlLens_Aliases', N'study studies exam exams scan scans imaging performed done';
+EXEC dbo.usp_Meta 'RPT_DTL', NULL, 'MS_Description', N'Radiology report for a study';
+EXEC dbo.usp_Meta 'RPT_DTL', NULL, 'SqlLens_Aliases', N'report reports reported read reads signed turnaround tat dictated preliminary final';
+EXEC dbo.usp_Meta 'REF_PHYS', NULL, 'MS_Description', N'Physicians: referring doctors and radiologists (RAD_YN = Y)';
+EXEC dbo.usp_Meta 'REF_PHYS', NULL, 'SqlLens_Aliases', N'physician physicians doctor doctors referring referrer radiologist radiologists';
+EXEC dbo.usp_Meta 'PT_MSTR', NULL, 'MS_Description', N'Patient master (identifying columns are not exposed)';
+EXEC dbo.usp_Meta 'PT_MSTR', NULL, 'SqlLens_Aliases', N'patient patients sex gender deceased';
+EXEC dbo.usp_Meta 'ORD_HDR', NULL, 'MS_Description', N'Imaging order placed by a referring physician';
+EXEC dbo.usp_Meta 'ORD_HDR', NULL, 'SqlLens_Aliases', N'order orders ordered requested referral referred cancelled diagnosis';
+EXEC dbo.usp_Meta 'ORD_DTL', NULL, 'MS_Description', N'Order line: one ordered procedure; links orders to studies';
+EXEC dbo.usp_Meta 'ORD_DTL', NULL, 'SqlLens_Aliases', N'order line lines';
+EXEC dbo.usp_Meta 'APPT_SCHED', NULL, 'MS_Description', N'Appointment for an order line (not for stat orders)';
+EXEC dbo.usp_Meta 'APPT_SCHED', NULL, 'SqlLens_Aliases', N'appointment appointments scheduled booking bookings no-show noshow';
+EXEC dbo.usp_Meta 'SER_HDR', NULL, 'MS_Description', N'Image series within a study';
+EXEC dbo.usp_Meta 'SER_HDR', NULL, 'SqlLens_Aliases', N'series images image';
+EXEC dbo.usp_Meta 'IMG_STOR', NULL, 'MS_Description', N'Archive storage per series';
+EXEC dbo.usp_Meta 'IMG_STOR', NULL, 'SqlLens_Aliases', N'storage size megabytes mb gb gigabytes archive archived tier';
+EXEC dbo.usp_Meta 'STDY_CNTRST', NULL, 'MS_Description', N'Contrast administered during a study';
+EXEC dbo.usp_Meta 'STDY_CNTRST', NULL, 'SqlLens_Aliases', N'contrast dose reaction reactions';
+EXEC dbo.usp_Meta 'CHG_HDR', NULL, 'MS_Description', N'Charge for a study';
+EXEC dbo.usp_Meta 'CHG_HDR', NULL, 'SqlLens_Aliases', N'charge charges billing billed revenue amount amounts money';
+EXEC dbo.usp_Meta 'RPT_ADDM', NULL, 'MS_Description', N'Addendum to a signed report';
+EXEC dbo.usp_Meta 'RPT_ADDM', NULL, 'SqlLens_Aliases', N'addendum addenda';
+EXEC dbo.usp_Meta 'MOD_LKP', NULL, 'SqlLens_Aliases', N'modality modalities';
+EXEC dbo.usp_Meta 'STAT_LKP', NULL, 'SqlLens_Aliases', N'status';
+EXEC dbo.usp_Meta 'PRIO_LKP', NULL, 'SqlLens_Aliases', N'priority urgent routine';
+EXEC dbo.usp_Meta 'FAC_MSTR', NULL, 'SqlLens_Aliases', N'facility facilities site sites location locations hospital clinic';
+EXEC dbo.usp_Meta 'ROOM_MSTR', NULL, 'SqlLens_Aliases', N'room rooms';
+EXEC dbo.usp_Meta 'SCNR_MSTR', NULL, 'SqlLens_Aliases', N'scanner scanners device devices machine machines manufacturer';
+EXEC dbo.usp_Meta 'PROC_LKP', NULL, 'SqlLens_Aliases', N'procedure procedures rvu';
+EXEC dbo.usp_Meta 'DX_LKP', NULL, 'SqlLens_Aliases', N'diagnosis diagnoses indication';
+EXEC dbo.usp_Meta 'CNTRST_LKP', NULL, 'SqlLens_Aliases', N'contrast agent agents';
+EXEC dbo.usp_Meta 'INS_CARR_LKP', NULL, 'SqlLens_Aliases', N'insurance carrier carriers payer payers plan';
+EXEC dbo.usp_Meta 'CANC_RSN_LKP', NULL, 'SqlLens_Aliases', N'cancellation cancelled reason reasons';
+EXEC dbo.usp_Meta 'STAFF_MSTR', NULL, 'SqlLens_Aliases', N'staff technologist technologists tech techs nurse nurses clerk';
+EXEC dbo.usp_Meta 'BODY_PART_LKP', NULL, 'SqlLens_Aliases', N'body part parts';
+EXEC dbo.usp_Meta 'DEPT_LKP', NULL, 'SqlLens_Aliases', N'department departments specialty';
+
+-- Column descriptions (codes without a lookup table, legacy quirks, units)
+EXEC dbo.usp_Meta 'STDY_HDR', 'STDY_DT', 'MS_Description', N'Scheduled or performed date/time';
+EXEC dbo.usp_Meta 'STDY_HDR', 'PT_ID', 'MS_Description', N'Patient (copied from the order)';
+EXEC dbo.usp_Meta 'STDY_HDR', 'TECH_ID', 'MS_Description', N'Technologist (STAFF_MSTR)';
+EXEC dbo.usp_Meta 'RPT_DTL', 'RPT_STAT', 'MS_Description', N'P=preliminary, F=final, A=addended (final with addendum)';
+EXEC dbo.usp_Meta 'RPT_DTL', 'RAD_ID', 'MS_Description', N'Reporting radiologist (REF_PHYS)';
+EXEC dbo.usp_Meta 'RPT_DTL', 'TAT_MIN', 'MS_Description', N'Turnaround minutes, study to signature; NULL until signed';
+EXEC dbo.usp_Meta 'RPT_DTL', 'CRIT_FIND_YN', 'MS_Description', N'Critical finding communicated, Y/N';
+EXEC dbo.usp_Meta 'ORD_HDR', 'ORD_STAT', 'MS_Description', N'O=open, F=fulfilled, X=cancelled';
+EXEC dbo.usp_Meta 'ORD_HDR', 'REF_PHYS_ID', 'MS_Description', N'Referring (ordering) physician';
+EXEC dbo.usp_Meta 'CHG_HDR', 'CHG_STAT', 'MS_Description', N'P=posted, B=billed, V=voided';
+EXEC dbo.usp_Meta 'CHG_HDR', 'CARR_ID', 'MS_Description', N'Insurance carrier; NULL = self-pay';
+EXEC dbo.usp_Meta 'APPT_SCHED', 'APPT_DT_TXT', 'MS_Description', N'Legacy: date as text yyyymmdd; use CONVERT(date, APPT_DT_TXT, 112)';
+EXEC dbo.usp_Meta 'APPT_SCHED', 'APPT_TM', 'MS_Description', N'Legacy: time as text HHmm';
+EXEC dbo.usp_Meta 'REF_PHYS', 'RAD_YN', 'MS_Description', N'Y = radiologist';
+EXEC dbo.usp_Meta 'IMG_STOR', 'SZ_MB', 'MS_Description', N'Size in megabytes';
+EXEC dbo.usp_Meta 'SER_HDR', 'IMG_CNT', 'MS_Description', N'Number of images in the series';
+EXEC dbo.usp_Meta 'PT_MSTR', 'PT_ZIP3', 'MS_Description', N'First 3 digits of ZIP code';
+EXEC dbo.usp_Meta 'PROC_LKP', 'RVU', 'MS_Description', N'Relative value units';
+EXEC dbo.usp_Meta 'PRIO_LKP', 'TAT_TGT_MIN', 'MS_Description', N'Report turnaround target in minutes';
+GO
+
+DROP PROCEDURE dbo.usp_Meta;
+GO
+
 -- Read-only view over the markers, used by the security script, the verifier and later the catalog.
 CREATE VIEW dbo.vw_SqlLensSensitivity AS
 SELECT  t.name AS TableName,
