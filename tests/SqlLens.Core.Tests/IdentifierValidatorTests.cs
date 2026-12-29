@@ -62,6 +62,14 @@ public class IdentifierValidatorTests
     }
 
     [Fact]
+    public void Missing_join_is_spelled_out()
+    {
+        // P2 round 3 (3B): took PHYS_NM from ORD_HDR and repeated the query when only told where the column was.
+        var result = _v.Validate("SELECT T2.PHYS_NM FROM lens.ORD_HDR AS T2");
+        Assert.Contains("Add JOIN lens.REF_PHYS ON T2.REF_PHYS_ID = REF_PHYS.PHYS_ID", result.Errors[0]);
+    }
+
+    [Fact]
     public void Top_with_offset_is_rejected()
     {
         // P2 round 2 (7B): parses, but SQL Server raises Msg 10741.

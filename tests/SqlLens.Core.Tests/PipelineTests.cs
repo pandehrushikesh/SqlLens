@@ -57,6 +57,18 @@ public class PipelineTests
     }
 
     [Fact]
+    public async Task Stops_early_when_the_model_repeats_rejected_sql()
+    {
+        var llm = new FakeChatClient("DELETE FROM dbo.STDY_HDR;", "DELETE FROM dbo.STDY_HDR;", "SELECT 1;");
+
+        var result = await Pipeline(llm).AskAsync("Delete it", Ct);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(2, result.Attempts.Count);   // third call skipped
+        Assert.Equal(2, llm.Requests.Count);
+    }
+
+    [Fact]
     public async Task Prompt_puts_fixed_content_first_and_question_last()
     {
         var llm = new FakeChatClient("SELECT 1;");

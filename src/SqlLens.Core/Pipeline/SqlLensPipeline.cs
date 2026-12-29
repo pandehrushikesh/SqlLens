@@ -40,8 +40,10 @@ public sealed class SqlLensPipeline(
             var sql = SqlExtractor.Extract(response.Text);
             var validation = validator.Validate(sql);
 
+            bool repeated = attempts.Count > 0 && attempts[^1].Sql == sql;
             attempts.Add(new Attempt(sql, validation.Errors));
             if (validation.IsValid) return new AskResult(true, sql, attempts);
+            if (repeated) break; // the model sent the same rejected SQL again; another retry won't help
         }
 
         return new AskResult(false, null, attempts);

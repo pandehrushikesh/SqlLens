@@ -17,7 +17,7 @@ public static class PromptBuilder
         "Columns marked -> reference another table's primary key. Use the listed values and lookup rows to map words to codes. " +
         "Select only the columns needed to answer; prefer names over ids when a name column exists. " +
         "Do not add filters (dates, statuses) that the question does not ask for. " +
-        "Use SELECT TOP (n), never LIMIT. " +
+        "Use SELECT TOP (n), never LIMIT; to skip rows use ORDER BY ... OFFSET k ROWS FETCH NEXT n ROWS ONLY, never together with TOP. " +
         "When the question names a specific year or date, use it as a literal; use GETDATE() only for relative periods. " +
         "'Last N days' means >= DATEADD(day, -N, GETDATE()). 'Last month' means the previous calendar month: " +
         ">= DATEADD(month, DATEDIFF(month, 0, GETDATE()) - 1, 0) AND < DATEADD(month, DATEDIFF(month, 0, GETDATE()), 0). " +
