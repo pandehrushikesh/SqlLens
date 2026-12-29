@@ -4,8 +4,9 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace SqlLens.Core.Validation;
 
 /// <summary>
-/// First guardrail: the text must parse as T-SQL and be exactly one SELECT with no INTO.
-/// P3 adds the rest (known identifiers only, exposure allowlist, no EXEC/xp_, etc.).
+/// First guardrail: the text must parse as T-SQL and be exactly one SELECT with no INTO,
+/// and must pass the red-team rules in <see cref="SafetyRules"/>. Identifiers are checked
+/// against the catalog by <see cref="CatalogIdentifierValidator"/>.
 /// </summary>
 public sealed class ScriptDomSqlValidator : ISqlValidator
 {
@@ -40,6 +41,9 @@ public sealed class ScriptDomSqlValidator : ISqlValidator
         if (topWithOffset.Found)
             return ValidationResult.Invalid("TOP cannot be combined with OFFSET ... FETCH in the same query. " +
                 "Remove TOP and keep ORDER BY ... OFFSET k ROWS FETCH NEXT n ROWS ONLY.");
+
+        var unsafeParts = SafetyRules.Check(select);
+        if (unsafeParts.Count > 0) return new ValidationResult(false, unsafeParts);
 
         return ValidationResult.Valid;
     }

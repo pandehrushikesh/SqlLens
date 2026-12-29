@@ -2,6 +2,10 @@
 //
 //   dotnet run --project tools/SqlLens.DevDb -- rebuild      drop + create SqlLens_Dev, schema, seed, security, verify
 //   dotnet run --project tools/SqlLens.DevDb -- verify       re-run the security and row-count checks only
+//   dotnet run --project tools/SqlLens.DevDb -- login        create or update the read-only login sqllens_login (P3)
+//
+// The login's password comes from the SQLLENS_APP_PASSWORD environment variable, never from the repo.
+// rebuild maps the login again when that variable is set; verify then also checks it.
 //
 // Options: --server localhost  --database SqlLens_Dev  --as-of yyyy-MM-dd (default today)  --seed 20261229
 // Safety: only drops databases named SqlLens_* on a local server.
@@ -9,9 +13,9 @@
 using System.Globalization;
 using SqlLens.DevDb;
 
-if (args.Length == 0 || args[0] is not ("rebuild" or "verify"))
+if (args.Length == 0 || args[0] is not ("rebuild" or "verify" or "login"))
 {
-    Console.Error.WriteLine("Usage: sqllens-devdb rebuild|verify [--server localhost] [--database SqlLens_Dev] [--as-of yyyy-MM-dd] [--seed 20261229]");
+    Console.Error.WriteLine("Usage: sqllens-devdb rebuild|verify|login [--server localhost] [--database SqlLens_Dev] [--as-of yyyy-MM-dd] [--seed 20261229]");
     return 2;
 }
 
@@ -41,6 +45,12 @@ try
         Console.WriteLine($"Seeding (seed {seed}, as-of {asOf:yyyy-MM-dd})...");
         await new Seeder(db, seed, asOf).RunAsync();
         await db.RunScriptAsync("02-security.sql");
+        if (!string.IsNullOrEmpty(ReaderLogin.Password)) await ReaderLogin.EnsureAsync(db);
+        else Console.WriteLine($"{ReaderLogin.PasswordVariable} not set: skipping the read-only login (run 'login' later).");
+    }
+    else if (args[0] == "login")
+    {
+        await ReaderLogin.EnsureAsync(db);
     }
     return await new Verifier(db).RunAsync() ? 0 : 1;
 }

@@ -50,9 +50,32 @@ All data is invented by Bogus with a fixed seed. Sensitive tables and columns ar
 columns (wholly sensitive tables get no view). The `sqllens_reader` role can SELECT from `lens` only; `dbo` is denied.
 The tool refuses any database not named `SqlLens_*` and any non-local server.
 
+## Running queries (P3)
+
+Queries run only under a dedicated SQL login, `sqllens_login`, mapped to the `sqllens_reader` role. Its password is never in the repo:
+
+```powershell
+$env:SQLLENS_APP_PASSWORD = '<a strong password>'          # or set it as a user environment variable
+dotnet run --project tools/SqlLens.DevDb -- login            # create or update the login (rebuild also does this)
+dotnet run --project tools/SqlLens.DevDb -- verify           # now also checks the login itself
+$env:SQLLENS_EXEC_CONNECTION = "Server=localhost;Database=SqlLens_Dev;User ID=sqllens_login;Password=$env:SQLLENS_APP_PASSWORD;TrustServerCertificate=True;Encrypt=False"
+dotnet run --project src/SqlLens.Cli -- --execute "How many CT studies were completed in 2026?"
+```
+
+The guards, outside the model:
+- **SQL check** (`ScriptDomSqlValidator`, `SafetyRules`, `CatalogIdentifierValidator`): one SELECT only; no INTO, EXEC, DDL or DML; no other databases, linked servers, OPENROWSET/OPENQUERY, table-valued or user-defined functions, sequences or blocking lock hints; known `lens` tables and columns only. 53 red-team cases in `RedTeamTests`.
+- **Executor** (`SafeQueryExecutor`): validates again; refuses to run unless the connection is the restricted reader (not sysadmin, db_owner, writer or DDL admin, cannot read `dbo`); runs inside a transaction that is always rolled back; stops at `--max-rows` (200) and `--timeout` (30 s); 5 s lock timeout.
+- **Database**: `lens` views only; `dbo` denied; the login cannot see other databases.
+- **You see the SQL first** and confirm with `y` (`--yes` skips the prompt but still prints it).
+- **Audit log** (`%LOCALAPPDATA%\SqlLens\audit.jsonl`): one line per question with counts only: no rows, no question text (a SHA-256 hash), SQL with string literals replaced by `'?'`, and the database error number without its message.
+- **Results never go back to the model**, and neither do database errors. Retries only ever see validation errors.
+
+`tests/SqlLens.SqlServer.Tests` runs the red team against the real database when `SQLLENS_EXEC_CONNECTION` is set, with the SQL check switched off, to show the database blocks each attack on its own.
+
 ## Status
 
 - **P0 feasibility:** done, go. See [docs/p0-findings.md](docs/p0-findings.md).
 - **Step 2, solution skeleton:** done (builds, 22 tests pass, CLI answers end to end).
 - **Step 3, P1 test database and seeder:** done. `rebuild` creates 32 tables and 206,896 rows in about 11 s; `verify` passes 42 of 42 checks.
-- **Next: P2 core pipeline** (catalog from the `lens` schema, L1 lookup values, retrieval, cache-friendly prompt).
+- **P2 core pipeline:** done. Catalog from `lens` with L1 values, lexical retrieval, compact prompt (139 to 402 tokens), known-identifier check.
+- **P3 guardrails and red team:** in progress.

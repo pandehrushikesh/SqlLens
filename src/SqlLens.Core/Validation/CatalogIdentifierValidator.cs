@@ -24,7 +24,7 @@ public sealed class CatalogIdentifierValidator(SchemaCatalog catalog) : ISqlVali
 
         foreach (var (schema, name, alias) in v.Tables)
         {
-            if (v.Opaque.Contains(name)) continue; // reference to a CTE
+            if (schema is null && v.Opaque.Contains(name)) continue; // reference to a CTE (a qualified name is never one)
             var table = catalog.Find(name);
             if (table is null)
             {

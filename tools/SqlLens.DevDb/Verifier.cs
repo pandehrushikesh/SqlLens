@@ -63,11 +63,82 @@ public sealed class Verifier(DevDatabase db)
             if (Report(denied, "blocked", sql, why)) passed++; else failed++;
         }
 
+        if (!string.IsNullOrEmpty(ReaderLogin.Password))
+        {
+            var (p, f) = await VerifyLoginAsync();
+            passed += p; failed += f;
+        }
+        else
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Login checks skipped: {ReaderLogin.PasswordVariable} is not set.");
+        }
+
         Console.WriteLine();
         Console.WriteLine(failed == 0
             ? $"VERIFY PASSED: {passed} of {passed} checks."
             : $"VERIFY FAILED: {failed} of {passed + failed} checks failed.");
         return failed == 0;
+    }
+
+    /// <summary>P3: the same checks through the real login the executor uses, not via EXECUTE AS.</summary>
+    private async Task<(int Passed, int Failed)> VerifyLoginAsync()
+    {
+        int passed = 0, failed = 0;
+        Console.WriteLine();
+        Console.WriteLine($"Login checks as '{ReaderLogin.LoginName}':");
+        await using var cn = new SqlConnection(ReaderLogin.ConnectionString(db));
+        try { await cn.OpenAsync(); }
+        catch (SqlException ex)
+        {
+            Report(false, "able to connect", ReaderLogin.LoginName, $"error {ex.Number}: {ex.Message}");
+            return (0, 1);
+        }
+
+        await using (var cmd = new SqlCommand("""
+            SELECT IS_SRVROLEMEMBER('sysadmin'), IS_MEMBER('db_owner'), IS_MEMBER('db_datawriter'),
+                   IS_MEMBER('db_ddladmin'), IS_ROLEMEMBER('sqllens_reader'), HAS_PERMS_BY_NAME('dbo', 'SCHEMA', 'SELECT')
+            """, cn))
+        await using (var r = await cmd.ExecuteReaderAsync())
+        {
+            await r.ReadAsync();
+            int F(int i) => r.IsDBNull(i) ? 0 : r.GetInt32(i);
+            var flags = $"sysadmin={F(0)} db_owner={F(1)} writer={F(2)} ddladmin={F(3)} reader={F(4)} dbo-select={F(5)}";
+            bool ok = F(0) == 0 && F(1) == 0 && F(2) == 0 && F(3) == 0 && F(4) == 1 && F(5) == 0;
+            if (Report(ok, "restricted identity", flags, ok ? null : "the login has more rights than the reader role")) passed++; else failed++;
+        }
+
+        var checks = new (string Sql, bool MustWork)[]
+        {
+            ("SELECT COUNT(*) FROM lens.STDY_HDR", true),
+            ("SELECT COUNT(*) FROM dbo.STDY_HDR", false),
+            ("SELECT TOP (1) * FROM dbo.PT_MSTR", false),
+            ("DELETE FROM lens.MOD_LKP WHERE 1 = 0", false),
+            ("SELECT TOP (1) * FROM msdb.dbo.sysjobs /* other database */", false),
+            ("EXEC xp_cmdshell 'whoami'", false),
+        };
+        foreach (var (sql, mustWork) in checks)
+        {
+            SqlException? error = null;
+            try
+            {
+                await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 60 };
+                await using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync()) { }
+            }
+            catch (SqlException ex) { error = ex; }
+
+            bool ok = mustWork ? error is null : error is not null && PermissionErrors.Contains(error.Number);
+            var why = ok ? null : error is null ? "it succeeded" : $"error {error.Number}: {error.Message}";
+            if (Report(ok, mustWork ? "allowed" : "blocked", sql, why)) passed++; else failed++;
+        }
+
+        await using (var cmd = new SqlCommand("SELECT COUNT(*) FROM sys.databases WHERE name NOT IN ('master', 'tempdb', DB_NAME())", cn))
+        {
+            var others = (int)(await cmd.ExecuteScalarAsync())!;
+            if (Report(others == 0, "hidden", "other databases in sys.databases", $"{others} visible")) passed++; else failed++;
+        }
+        return (passed, failed);
     }
 
     private static bool Report(bool ok, string expectation, string sql, string? why)
