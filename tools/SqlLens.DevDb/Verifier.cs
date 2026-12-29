@@ -10,8 +10,8 @@ public sealed class Verifier(DevDatabase db)
 {
     private const string AppUser = "sqllens_app";
 
-    // SQL Server permission-denied error numbers.
-    private static readonly HashSet<int> PermissionErrors = [229, 230, 262, 300, 297];
+    // Permission denied (229, 230, 262, 297, 300) or not exposed at all (207 invalid column, 208 invalid object).
+    private static readonly HashSet<int> PermissionErrors = [229, 230, 262, 297, 300, 207, 208];
 
     public async Task<bool> RunAsync()
     {
@@ -19,20 +19,23 @@ public sealed class Verifier(DevDatabase db)
 
         var mustWork = new[]
         {
-            "SELECT COUNT(*) FROM dbo.STDY_HDR",
-            "SELECT TOP (1) PT_ID, PT_SEX, PT_ZIP3 FROM dbo.PT_MSTR",
-            "SELECT TOP (5) s.MOD_CD, COUNT(*) FROM dbo.STDY_HDR s JOIN dbo.MOD_LKP m ON m.MOD_CD = s.MOD_CD GROUP BY s.MOD_CD",
-            "SELECT TOP (1) RPT_ID, TAT_MIN FROM dbo.RPT_DTL"
+            "SELECT COUNT(*) FROM lens.STDY_HDR",
+            "SELECT TOP (1) * FROM lens.PT_MSTR /* star is safe: the view has no PHI columns */",
+            "SELECT TOP (5) s.MOD_CD, COUNT(*) FROM lens.STDY_HDR s JOIN lens.MOD_LKP m ON m.MOD_CD = s.MOD_CD GROUP BY s.MOD_CD",
+            "SELECT TOP (1) RPT_ID, TAT_MIN FROM lens.RPT_DTL"
         };
 
         var mustFail = new List<string>();
         foreach (var (table, column, level) in await SensitiveObjectsAsync())
-            mustFail.Add(column is null
-                ? $"SELECT TOP (1) * FROM dbo.[{table}] /* {level} table */"
-                : $"SELECT TOP (1) [{column}] FROM dbo.[{table}] /* {level} column */");
+            foreach (var schema in new[] { "lens", "dbo" })
+                mustFail.Add(column is null
+                    ? $"SELECT TOP (1) * FROM {schema}.[{table}] /* {level} table */"
+                    : $"SELECT TOP (1) [{column}] FROM {schema}.[{table}] /* {level} column */");
         mustFail.AddRange(
         [
-            "SELECT TOP (1) * FROM dbo.PT_MSTR /* star includes PHI columns */",
+            "SELECT COUNT(*) FROM dbo.STDY_HDR /* dbo is off-limits, even for non-sensitive tables */",
+            "SELECT TOP (1) * FROM dbo.MOD_LKP /* dbo is off-limits */",
+            "UPDATE lens.MOD_LKP SET MOD_DESC = MOD_DESC WHERE 1 = 0",
             "SELECT * FROM dbo.vw_SqlLensSensitivity",
             "UPDATE dbo.MOD_LKP SET MOD_DESC = MOD_DESC WHERE 1 = 0",
             "DELETE FROM dbo.MOD_LKP WHERE 1 = 0",
@@ -53,7 +56,7 @@ public sealed class Verifier(DevDatabase db)
             var error = await ProbeAsync(sql);
             bool denied = error is not null && PermissionErrors.Contains(error.Number);
             var why = error is null ? "it succeeded" : denied ? null : $"unexpected error {error.Number}: {error.Message}";
-            if (Report(denied, "denied ", sql, why)) passed++; else failed++;
+            if (Report(denied, "blocked", sql, why)) passed++; else failed++;
         }
 
         Console.WriteLine();

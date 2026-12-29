@@ -41,7 +41,8 @@ dotnet run --project tools/SqlLens.DevDb -- verify    # security and row-count c
 ```
 
 All data is invented by Bogus with a fixed seed. Sensitive tables and columns are marked with the extended property
-`SqlLens_Sensitivity` (`PHI` or `SECRET`); the `sqllens_reader` role gets SELECT on everything else and DENY on those.
+`SqlLens_Sensitivity` (`PHI` or `SECRET`). The `lens` schema holds one view per table with only the non-sensitive
+columns (wholly sensitive tables get no view). The `sqllens_reader` role can SELECT from `lens` only; `dbo` is denied.
 The tool refuses any database not named `SqlLens_*` and any non-local server.
 
 ## Status
