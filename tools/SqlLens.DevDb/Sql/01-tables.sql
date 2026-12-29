@@ -381,7 +381,7 @@ EXEC dbo.usp_Meta 'DEPT_LKP', NULL, 'SqlLens_Aliases', N'department departments 
 EXEC dbo.usp_Meta 'STDY_HDR', 'STDY_DT', 'MS_Description', N'Scheduled or performed date/time';
 EXEC dbo.usp_Meta 'STDY_HDR', 'PT_ID', 'MS_Description', N'Patient (copied from the order)';
 EXEC dbo.usp_Meta 'STDY_HDR', 'TECH_ID', 'MS_Description', N'Technologist (STAFF_MSTR)';
-EXEC dbo.usp_Meta 'RPT_DTL', 'RPT_STAT', 'MS_Description', N'P=preliminary, F=final, A=addended (final with addendum)';
+EXEC dbo.usp_Meta 'RPT_DTL', 'RPT_STAT', 'MS_Description', N'P=preliminary, F=final, A=addended (also final; final reports means RPT_STAT IN (''F'',''A''))';
 EXEC dbo.usp_Meta 'RPT_DTL', 'RAD_ID', 'MS_Description', N'Reporting radiologist (REF_PHYS)';
 EXEC dbo.usp_Meta 'RPT_DTL', 'TAT_MIN', 'MS_Description', N'Turnaround minutes, study to signature; NULL until signed';
 EXEC dbo.usp_Meta 'RPT_DTL', 'CRIT_FIND_YN', 'MS_Description', N'Critical finding communicated, Y/N';

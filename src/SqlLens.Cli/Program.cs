@@ -41,6 +41,7 @@ for (int i = 0; i < args.Length; i++)
 }
 
 ISchemaProvider schemaProvider;
+ISqlValidator validator = new ScriptDomSqlValidator();
 if (schemaFile is not null)
 {
     schemaProvider = new FileSchemaProvider(schemaFile);
@@ -57,6 +58,7 @@ else
         return 0;
     }
     schemaProvider = new CatalogSchemaProvider(catalog);
+    validator = new CompositeSqlValidator(new ScriptDomSqlValidator(), new CatalogIdentifierValidator(catalog));
 }
 
 var question = string.Join(' ', questionParts).Trim();
@@ -76,7 +78,7 @@ if (showContext)
 }
 
 using var chatClient = new OllamaApiClient(new Uri(ollamaUrl), model);
-var pipeline = new SqlLensPipeline(chatClient, schemaProvider, new ScriptDomSqlValidator());
+var pipeline = new SqlLensPipeline(chatClient, schemaProvider, validator);
 
 var timer = Stopwatch.StartNew();
 var result = await pipeline.AskAsync(question);

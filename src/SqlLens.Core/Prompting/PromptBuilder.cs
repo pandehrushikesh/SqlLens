@@ -16,10 +16,12 @@ public static class PromptBuilder
         "Use only the tables and columns in the schema, and qualify every table with its schema exactly as shown (for example lens.STDY_HDR). " +
         "Columns marked -> reference another table's primary key. Use the listed values and lookup rows to map words to codes. " +
         "Select only the columns needed to answer; prefer names over ids when a name column exists. " +
-        "Do not add date filters unless the question asks for a time period. " +
-        "When the question names a specific year or date, use it as a literal; use GETDATE() only for " +
-        "relative periods such as 'last 30 days'. Date columns are datetime: use half-open ranges " +
-        "(>= start AND < next start) and CAST(col AS date) when grouping by day. " +
+        "Do not add filters (dates, statuses) that the question does not ask for. " +
+        "Use SELECT TOP (n), never LIMIT. " +
+        "When the question names a specific year or date, use it as a literal; use GETDATE() only for relative periods. " +
+        "'Last N days' means >= DATEADD(day, -N, GETDATE()). 'Last month' means the previous calendar month: " +
+        ">= DATEADD(month, DATEDIFF(month, 0, GETDATE()) - 1, 0) AND < DATEADD(month, DATEDIFF(month, 0, GETDATE()), 0). " +
+        "Date columns are datetime: use half-open ranges (>= start AND < next start) and CAST(col AS date) when grouping by day. " +
         "Return only the SQL inside a ```sql code block, with no explanation.";
 
     public static List<ChatMessage> Build(string schemaContext, string question, IReadOnlyList<Attempt> previousAttempts)

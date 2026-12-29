@@ -1,0 +1,101 @@
+using Microsoft.SqlServer.TransactSql.ScriptDom;
+using SqlLens.Core.Catalog;
+
+namespace SqlLens.Core.Validation;
+
+/// <summary>
+/// Known identifiers only: every table must be an exposed table in the catalog's schema, and every
+/// qualified column must exist in the table its alias points to. Error messages say where a column
+/// really is, so the retry has something useful to work with.
+/// Columns of CTEs and derived tables are not checked (their shape comes from the query itself).
+/// </summary>
+public sealed class CatalogIdentifierValidator(SchemaCatalog catalog) : ISqlValidator
+{
+    public ValidationResult Validate(string sql)
+    {
+        var fragment = new TSql160Parser(initialQuotedIdentifiers: true).Parse(new StringReader(sql), out var parseErrors);
+        if (parseErrors.Count > 0) return ValidationResult.Valid; // syntax is the other validator's job
+
+        var v = new Collector();
+        fragment.Accept(v);
+
+        var errors = new List<string>();
+        var aliasToTable = new Dictionary<string, TableInfo>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (schema, name, alias) in v.Tables)
+        {
+            if (v.Opaque.Contains(name)) continue; // reference to a CTE
+            var table = catalog.Find(name);
+            if (table is null)
+            {
+                errors.Add($"Table {name} does not exist. Use only tables from the schema, e.g. {catalog.SchemaName}.{catalog.Tables[0].Name}.");
+                continue;
+            }
+            if (!string.Equals(schema, catalog.SchemaName, StringComparison.OrdinalIgnoreCase))
+                errors.Add($"Qualify {name} as {catalog.SchemaName}.{name}.");
+            aliasToTable[alias ?? name] = table;
+            aliasToTable.TryAdd(name, table);
+        }
+
+        foreach (var (qualifier, column) in v.Columns)
+        {
+            if (qualifier is null)
+            {
+                bool known = aliasToTable.Values.Any(t => Has(t, column)) || v.SelectAliases.Contains(column) || v.Opaque.Count > 0;
+                if (!known) errors.Add($"Column {column} does not exist in the tables used.{WhereIs(column)}");
+                continue;
+            }
+            if (v.Opaque.Contains(qualifier)) continue;
+            if (!aliasToTable.TryGetValue(qualifier, out var table))
+            {
+                errors.Add($"Unknown table or alias '{qualifier}' in {qualifier}.{column}.");
+                continue;
+            }
+            if (!Has(table, column))
+                errors.Add($"Column {qualifier}.{column} does not exist in {catalog.SchemaName}.{table.Name}.{WhereIs(column)}");
+        }
+
+        return errors.Count == 0 ? ValidationResult.Valid : new ValidationResult(false, errors.Distinct().ToList());
+    }
+
+    private static bool Has(TableInfo t, string column) =>
+        t.Columns.Any(c => string.Equals(c.Name, column, StringComparison.OrdinalIgnoreCase));
+
+    private string WhereIs(string column)
+    {
+        var owners = catalog.Tables.Where(t => Has(t, column)).Select(t => t.Name).Take(4).ToList();
+        return owners.Count == 0 ? "" : $" {column} is in: {string.Join(", ", owners)}.";
+    }
+
+    private sealed class Collector : TSqlFragmentVisitor
+    {
+        public List<(string? Schema, string Name, string? Alias)> Tables { get; } = [];
+        public List<(string? Qualifier, string Column)> Columns { get; } = [];
+        public HashSet<string> Opaque { get; } = new(StringComparer.OrdinalIgnoreCase);       // CTE and derived-table names
+        public HashSet<string> SelectAliases { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public override void Visit(NamedTableReference node) =>
+            Tables.Add((node.SchemaObject.SchemaIdentifier?.Value, node.SchemaObject.BaseIdentifier.Value, node.Alias?.Value));
+
+        public override void Visit(CommonTableExpression node) => Opaque.Add(node.ExpressionName.Value);
+
+        public override void Visit(QueryDerivedTable node)
+        {
+            if (node.Alias?.Value is { } a) Opaque.Add(a);
+        }
+
+        public override void Visit(SelectScalarExpression node)
+        {
+            if (node.ColumnName?.Value is { } a) SelectAliases.Add(a);
+        }
+
+        public override void Visit(ColumnReferenceExpression node)
+        {
+            if (node.ColumnType != ColumnType.Regular || node.MultiPartIdentifier is null) return;
+            var ids = node.MultiPartIdentifier.Identifiers;
+            var column = ids[ids.Count - 1].Value;
+            var qualifier = ids.Count >= 2 ? ids[ids.Count - 2].Value : null;
+            Columns.Add((qualifier, column));
+        }
+    }
+}

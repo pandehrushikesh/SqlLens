@@ -14,4 +14,8 @@
     <PackageReference Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="catalog.snapshot.json" Condition="Exists('catalog.snapshot.json')" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

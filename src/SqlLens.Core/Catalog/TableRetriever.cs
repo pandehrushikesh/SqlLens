@@ -26,7 +26,9 @@ public static partial class TableRetriever
             .Select(x => x.Table)
             .ToList();
 
-        if (scored.Count == 0 && catalog.Find(FallbackTable) is { } fallback) scored.Add(fallback);
+        // Nothing matched, or only lookup tables matched ("how many CT last year?"): add the hub table.
+        if ((scored.Count == 0 || scored.All(t => t.IsLookup)) && catalog.Find(FallbackTable) is { } fallback && !scored.Contains(fallback))
+            scored.Add(fallback);
 
         AddBridges(catalog, scored);
         return scored.OrderBy(t => t.Name, StringComparer.Ordinal).ToList(); // stable order helps prompt caching
@@ -44,7 +46,9 @@ public static partial class TableRetriever
         foreach (var col in table.Columns)
         {
             if (col.Description is { } cd) score += Words(cd).Count(words.Contains) * 0.25;
-            if (col.Values is { } values)
+            // Value hits count only where the domain lives: a foreign key column ("MOD_CD -> MOD_LKP") leaves
+            // the hit to the lookup table, so one "CT" doesn't drag in every table that mentions a modality.
+            if (col.Values is { } values && col.References is null)
                 foreach (var v in values)
                     if (v.Length >= 2 && words.Contains(Normalize(v))) score += 2;
         }

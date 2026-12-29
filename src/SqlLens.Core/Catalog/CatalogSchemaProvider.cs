@@ -6,5 +6,5 @@ namespace SqlLens.Core.Catalog;
 public sealed class CatalogSchemaProvider(SchemaCatalog catalog, int maxTables = TableRetriever.DefaultMaxTables) : ISchemaProvider
 {
     public Task<string> GetSchemaContextAsync(string question, CancellationToken cancellationToken = default) =>
-        Task.FromResult(SchemaRenderer.Render(catalog, TableRetriever.Select(catalog, question, maxTables)));
+        Task.FromResult(SchemaRenderer.Render(catalog, TableRetriever.Select(catalog, question, maxTables), question));
 }

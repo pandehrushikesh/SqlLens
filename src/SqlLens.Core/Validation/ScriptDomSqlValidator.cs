@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace SqlLens.Core.Validation;
@@ -15,7 +16,11 @@ public sealed class ScriptDomSqlValidator : ISqlValidator
         var parser = new TSql160Parser(initialQuotedIdentifiers: true);
         var fragment = parser.Parse(new StringReader(sql), out var parseErrors);
         if (parseErrors.Count > 0)
-            return new ValidationResult(false, parseErrors.Select(e => $"Syntax error at line {e.Line}: {e.Message}").ToList());
+        {
+            var errors = parseErrors.Select(e => $"Syntax error at line {e.Line}: {e.Message}").ToList();
+            errors.AddRange(DialectHints(sql));
+            return new ValidationResult(false, errors);
+        }
 
         if (fragment is not TSqlScript script) return ValidationResult.Invalid("Could not read the SQL.");
 
@@ -30,5 +35,17 @@ public sealed class ScriptDomSqlValidator : ISqlValidator
             return ValidationResult.Invalid("SELECT ... INTO is not allowed.");
 
         return ValidationResult.Valid;
+    }
+
+    // Small models often write MySQL/PostgreSQL syntax. A concrete hint changes the retry; the bare
+    // parser message ("Expected OFFSET but encountered LIMIT") did not (P2 run: same SQL three times).
+    private static IEnumerable<string> DialectHints(string sql)
+    {
+        if (Regex.IsMatch(sql, @"\bLIMIT\s+\d+", RegexOptions.IgnoreCase))
+            yield return "SQL Server has no LIMIT. Use SELECT TOP (n) ... ORDER BY ... instead.";
+        if (sql.Contains('`'))
+            yield return "SQL Server does not use backticks. Use [brackets] or no quotes around names.";
+        if (Regex.IsMatch(sql, @"\bILIKE\b", RegexOptions.IgnoreCase))
+            yield return "SQL Server has no ILIKE. Use LIKE (comparisons are case-insensitive by default).";
     }
 }
