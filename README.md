@@ -16,7 +16,8 @@ See [docs/plan.md](docs/plan.md) for phases and exit criteria.
 src/SqlLens.Core         the pipeline as a library (no host dependencies)
 src/SqlLens.Cli          thin CLI host (Ollama via OllamaSharp)
 tests/SqlLens.Core.Tests xUnit v3 tests, using a scripted fake LLM
-schema/dev-schema.sql    tiny invented dev schema (until the P1 test DB exists)
+tools/SqlLens.DevDb      P1 test database: 32-table invented imaging schema, Bogus seeder, reader role
+schema/dev-schema.sql    tiny invented 5-table schema used by the CLI until P2 reads the real catalog
 spike/P0.Feasibility     P0 model speed/accuracy harness (throwaway)
 ```
 
@@ -32,8 +33,19 @@ dotnet run --project src/SqlLens.Cli -- "How many completed CT studies were done
 
 The CLI prints the SQL only. Nothing is executed yet.
 
+## Test database (P1)
+
+```powershell
+dotnet run --project tools/SqlLens.DevDb -- rebuild   # drops and recreates SqlLens_Dev on localhost, seeds, secures, verifies
+dotnet run --project tools/SqlLens.DevDb -- verify    # security and row-count checks only
+```
+
+All data is invented by Bogus with a fixed seed. Sensitive tables and columns are marked with the extended property
+`SqlLens_Sensitivity` (`PHI` or `SECRET`); the `sqllens_reader` role gets SELECT on everything else and DENY on those.
+The tool refuses any database not named `SqlLens_*` and any non-local server.
+
 ## Status
 
 - **P0 feasibility:** done, go. See [docs/p0-findings.md](docs/p0-findings.md).
 - **Step 2, solution skeleton:** done (builds, 22 tests pass, CLI answers end to end).
-- **Step 3, P1 test database and seeder:** next.
+- **Step 3, P1 test database and seeder:** built, first run pending.

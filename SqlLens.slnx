@@ -6,6 +6,9 @@
   <Folder Name="/tests/">
     <Project Path="tests/SqlLens.Core.Tests/SqlLens.Core.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/SqlLens.DevDb/SqlLens.DevDb.csproj" />
+  </Folder>
   <Folder Name="/spike/">
     <Project Path="spike/P0.Feasibility/P0.Feasibility.csproj" />
   </Folder>
