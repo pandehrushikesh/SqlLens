@@ -34,3 +34,7 @@ already in the query; unknown CAST types rejected; fallback also on database err
 ## Open
 - Q27 (priority target %) fails for both models; the hint fix for it landed after round 2 and is not yet measured.
 - CLI does not yet implement the fallback or the 7B unload (P5).
+
+## Decision (2027-01-01)
+Use qwen2.5-coder:3b first and fall back to qwen2.5-coder:7b when 3B produces no valid SQL or its SQL fails in the
+database; unload 7B before running the SQL it wrote. To be built into the CLI in P5.
