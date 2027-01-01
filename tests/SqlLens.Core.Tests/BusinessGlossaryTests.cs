@@ -106,7 +106,7 @@ public class BusinessGlossaryTests
     [Fact]
     public async Task Only_questions_that_use_a_term_get_a_different_prompt()
     {
-        int[] expected = [11, 13, 27, 28, 30, .. Enumerable.Range(101, 16), 121, 122, 123, 124];
+        int[] expected = [11, 13, 27, 28, 30, .. Enumerable.Range(101, 16), 122, 123, 124, .. Enumerable.Range(201, 13)];
         var glossary = await Shipped();
         var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
         var questions = new[] { "golden.json", "holdout.json" }
