@@ -73,6 +73,7 @@ The guards, outside the model:
 ### Models and examples (P5)
 - **3B first, 7B as fallback:** 7B is asked when 3B gives no valid SQL or its SQL fails in the database; 7B is unloaded before its SQL runs. `--no-fallback` or `--fallback-model` change this.
 - **Few-shot examples:** `examples/seed-examples.json` (curated, synthetic) plus your own verified examples in `%LOCALAPPDATA%\SqlLens\examples.json`. Up to 2 similar examples go into the fallback model's prompt (`--examples-for fallback|all|none`); 3B copied their filters in testing. Examples that no longer pass the SQL check are skipped.
+- **Business glossary:** `glossary/business-rules.json` plus your own `%LOCALAPPDATA%\SqlLens\glossary.json` (same format; your rule wins on the same term). A rule reaches the prompt only when the question uses one of its phrases. Rules with unknown tables or columns are skipped. `--no-glossary` turns it off; `--show-context` shows which terms matched. See [docs/glossary-findings.md](docs/glossary-findings.md).
 - **Learning loop:** after a successful `--execute` run, answer `y` to "Was this answer right?" to save the question and SQL as an example. Only you can confirm it, because only you have seen the rows. The file stays on your machine.
 
 `tests/SqlLens.SqlServer.Tests` runs the red team against the real database when `SQLLENS_EXEC_CONNECTION` is set, with the SQL check switched off, to show the database blocks each attack on its own.
