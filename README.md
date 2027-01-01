@@ -70,6 +70,11 @@ The guards, outside the model:
 - **Audit log** (`%LOCALAPPDATA%\SqlLens\audit.jsonl`): one line per question with counts only: no rows, no question text (a SHA-256 hash), SQL with string literals replaced by `'?'`, and the database error number without its message.
 - **Results never go back to the model**, and neither do database errors. Retries only ever see validation errors.
 
+### Models and examples (P5)
+- **3B first, 7B as fallback:** 7B is asked when 3B gives no valid SQL or its SQL fails in the database; 7B is unloaded before its SQL runs. `--no-fallback` or `--fallback-model` change this.
+- **Few-shot examples:** `examples/seed-examples.json` (curated, synthetic) plus your own verified examples in `%LOCALAPPDATA%\SqlLens\examples.json`. Up to 2 similar examples go into the prompt. Examples that no longer pass the SQL check are skipped.
+- **Learning loop:** after a successful `--execute` run, answer `y` to "Was this answer right?" to save the question and SQL as an example. Only you can confirm it, because only you have seen the rows. The file stays on your machine.
+
 `tests/SqlLens.SqlServer.Tests` runs the red team against the real database when `SQLLENS_EXEC_CONNECTION` is set, with the SQL check switched off, to show the database blocks each attack on its own.
 
 ## Status
@@ -80,3 +85,4 @@ The guards, outside the model:
 - **P2 core pipeline:** done. Catalog from `lens` with L1 values, lexical retrieval, compact prompt (139 to 402 tokens), known-identifier check.
 - **P3 guardrails and red team:** done. Verify 50/50 including the real login; tests 116 (Core) + 19 (SqlServer red team against the live DB); `--execute` works end to end with the audit log.
 - **P4 golden set and model evaluation:** done. 3B 81%, 7B 90%, 3B-then-7B 88% at 3B speed. See [docs/p4-findings.md](docs/p4-findings.md).
+- **P5 CLI host and few-shot loop:** in progress.

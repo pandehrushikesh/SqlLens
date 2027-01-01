@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using SqlLens.Core.Examples;
 using SqlLens.Core.Generation;
 using SqlLens.Core.Prompting;
 using SqlLens.Core.Schema;
@@ -15,13 +16,15 @@ public sealed record PipelineOptions
 
 /// <summary>
 /// The fixed pipeline: retrieve schema, generate, validate, retry with feedback (max 2).
-/// It never executes SQL. Execution, with its own guardrails, comes later.
+/// Optional few-shot examples (verified question/SQL pairs) are added to the prompt.
+/// It never executes SQL; execution has its own guardrails (SafeQueryExecutor).
 /// </summary>
 public sealed class SqlLensPipeline(
     IChatClient chatClient,
     ISchemaProvider schemaProvider,
     ISqlValidator validator,
-    PipelineOptions? options = null)
+    PipelineOptions? options = null,
+    IExampleSource? examples = null)
 {
     private readonly PipelineOptions _options = options ?? new PipelineOptions();
 
@@ -32,10 +35,11 @@ public sealed class SqlLensPipeline(
         var schema = await schemaProvider.GetSchemaContextAsync(question, cancellationToken);
         var chatOptions = new ChatOptions { Temperature = 0, Seed = 42, MaxOutputTokens = _options.MaxOutputTokens };
         var attempts = new List<Attempt>();
+        var shots = examples?.Select(question) ?? [];
 
         for (int i = 0; i <= _options.MaxRetries; i++)
         {
-            var messages = PromptBuilder.Build(schema, question, attempts);
+            var messages = PromptBuilder.Build(schema, question, attempts, shots);
             var response = await chatClient.GetResponseAsync(messages, chatOptions, cancellationToken);
             var sql = SqlExtractor.Extract(response.Text);
             var validation = validator.Validate(sql);

@@ -25,7 +25,9 @@ public sealed record AuditEntry(
     int? RowCount = null,
     bool Truncated = false,
     long? ElapsedMs = null,
-    int? ErrorNumber = null)
+    int? ErrorNumber = null,
+    bool UsedFallback = false,
+    bool SavedExample = false)
 {
     public static AuditEntry ForQuestion(string model, string question, int attempts, bool accepted, string? sql) =>
         new(DateTimeOffset.Now, model, Hash(question), question.Length, attempts, accepted,

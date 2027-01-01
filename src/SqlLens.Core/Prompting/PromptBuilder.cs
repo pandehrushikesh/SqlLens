@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using SqlLens.Core.Examples;
 
 namespace SqlLens.Core.Prompting;
 
@@ -24,12 +25,19 @@ public static class PromptBuilder
         "Date columns are datetime: use half-open ranges (>= start AND < next start) and CAST(col AS date) when grouping by day. " +
         "Return only the SQL inside a ```sql code block, with no explanation.";
 
-    public static List<ChatMessage> Build(string schemaContext, string question, IReadOnlyList<Attempt> previousAttempts)
+    public static List<ChatMessage> Build(string schemaContext, string question, IReadOnlyList<Attempt> previousAttempts,
+        IReadOnlyList<Example>? examples = null)
     {
+        // Examples go after the schema, just before the question: they depend on the question, so putting
+        // them earlier would break the cached prefix (system prompt) that every question shares.
+        var shots = examples is { Count: > 0 }
+            ? "\n\nVerified queries for similar questions (follow their patterns and business rules when they fit):\n" +
+              string.Join("\n", examples.Select(e => $"Question: {e.Question}\n```sql\n{e.Sql}\n```"))
+            : "";
         var messages = new List<ChatMessage>
         {
             new(ChatRole.System, SystemPrompt),
-            new(ChatRole.User, $"Schema:\n```\n{schemaContext}\n```\n\nQuestion: {question}")
+            new(ChatRole.User, $"Schema:\n```\n{schemaContext}\n```{shots}\n\nQuestion: {question}")
         };
 
         // Retries: show the model its previous answer and what was wrong with it.

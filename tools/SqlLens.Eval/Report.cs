@@ -27,7 +27,7 @@ public static class Report
                 : b with { Model = $"{first} -> {second}", ModelMs = a.ModelMs + b.ModelMs, Attempts = a.Attempts + b.Attempts };
         }).ToList();
 
-    public static string Build(List<GoldenQuestion> golden, List<RunRecord> records, string[] models, int runs, bool unloaded)
+    public static string Build(List<GoldenQuestion> golden, List<RunRecord> records, string[] models, int runs, bool unloaded, bool withExamples = false)
     {
         var strategies = models.Select(m => (Name: m, Recs: records.Where(r => r.Model == m).ToList())).ToList();
         if (models.Length == 2)
@@ -39,7 +39,7 @@ public static class Report
         var sb = new StringBuilder();
         sb.AppendLine($"# P4 evaluation, {DateTime.Now:yyyy-MM-dd HH:mm}");
         sb.AppendLine();
-        sb.AppendLine($"{golden.Count} questions x {runs} runs. Model unloaded before each query: {(unloaded ? "yes" : "no")}. " +
+        sb.AppendLine($"{golden.Count} questions x {runs} runs. Model unloaded before each query: {(unloaded ? "yes" : "no")}. Few-shot examples: {(withExamples ? "yes" : "no")}. " +
                       "Correct = same rows as the reference query (extra columns allowed). Times exclude a warm-up question per model.");
         sb.AppendLine();
         sb.AppendLine("## Summary");

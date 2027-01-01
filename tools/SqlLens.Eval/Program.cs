@@ -3,7 +3,8 @@
 //   dotnet run --project tools/SqlLens.Eval -- refs
 //       run every reference query once and print row counts (check the golden set itself)
 //   dotnet run --project tools/SqlLens.Eval -- run [--models qwen2.5-coder:3b,qwen2.5-coder:7b] [--runs 3]
-//       [--ids 1,2,25] [--unload-before-query] [--out results/p4-<time>.md]
+//       [--ids 1,2,25] [--unload-before-query] [--examples] [--out results/p4-<time>.md]
+//   --examples adds the few-shot seed examples (examples/seed-examples.json) to every prompt (P5).
 //
 // Each generated query and each reference query runs through SafeQueryExecutor under the read-only
 // login (SQLLENS_EXEC_CONNECTION); results are compared here and never sent to the model.
@@ -18,6 +19,7 @@ using OllamaSharp;
 using SqlLens.Core;
 using SqlLens.Core.Catalog;
 using SqlLens.Core.Evaluation;
+using SqlLens.Core.Examples;
 using SqlLens.Core.Execution;
 using SqlLens.Core.Pipeline;
 using SqlLens.Core.Validation;
@@ -33,7 +35,7 @@ if (args.Length == 0 || args[0] is not ("refs" or "run"))
 string[] models = ["qwen2.5-coder:3b", "qwen2.5-coder:7b"];
 int runs = 3;
 HashSet<int>? ids = null;
-bool unloadBeforeQuery = false;
+bool unloadBeforeQuery = false, withExamples = false;
 string ollamaUrl = "http://localhost:11434";
 string connection = "Server=localhost;Database=SqlLens_Dev;Integrated Security=True;TrustServerCertificate=True;Encrypt=False";
 string? execConnection = Environment.GetEnvironmentVariable("SQLLENS_EXEC_CONNECTION");
@@ -47,6 +49,7 @@ for (int i = 1; i < args.Length; i++)
         case "--runs": runs = int.Parse(Next(), CultureInfo.InvariantCulture); break;
         case "--ids": ids = Next().Split(',').Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToHashSet(); break;
         case "--unload-before-query": unloadBeforeQuery = true; break;
+        case "--examples": withExamples = true; break;
         case "--ollama": ollamaUrl = Next(); break;
         case "--connection": connection = Next(); break;
         case "--exec-connection": execConnection = Next(); break;
@@ -86,8 +89,23 @@ foreach (var q in golden.Where(q => q.Reference is not null))
             foreach (var row in r.Rows.Skip(1)) Console.WriteLine($"     {string.Join(" | ", row)}");
     }
 }
+var seed = await ExampleStore.LoadAsync(Path.Combine(AppContext.BaseDirectory, "seed-examples.json"), null, validator);
 if (args[0] == "refs")
 {
+    // The seed examples must pass the validator and run, or they would teach broken patterns.
+    foreach (var (e, why) in seed.Rejected) { Console.WriteLine($"EXAMPLE INVALID: {e.Question} ({why})"); refsOk = false; }
+    foreach (var e in seed.All)
+    {
+        var r = await executor.ExecuteAsync(e.Sql);
+        var status = !r.Succeeded ? $"ERROR {r.Error}" : r.Rows.Count == 0 ? "EMPTY" : $"{r.Rows.Count} row(s)";
+        if (!r.Succeeded) refsOk = false;
+        Console.WriteLine($"Example {status,-14} {e.Question}  first: {(r.Rows.Count > 0 ? string.Join(" | ", r.Rows[0]) : "-")}");
+    }
+    foreach (var q in golden)
+    {
+        var picked = seed.Select(q.Question);
+        if (picked.Count > 0) Console.WriteLine($"Q{q.Id} gets examples: {string.Join(" / ", picked.Select(p => p.Question))}");
+    }
     Console.WriteLine(refsOk ? "All references ran and returned rows." : "Some references need attention (see above).");
     return refsOk ? 0 : 1;
 }
@@ -111,7 +129,7 @@ foreach (var model in models)
     foreach (var other in models.Where(m => m != model)) await UnloadAsync(other); // keep RAM for one model
     // HttpClient's default 100 s timeout is too short for 7B on a laptop short of RAM (P4 round 2 crash).
     using var chat = new OllamaApiClient(new HttpClient { BaseAddress = new Uri(ollamaUrl), Timeout = TimeSpan.FromMinutes(5) }, model);
-    var pipeline = new SqlLensPipeline(chat, new CatalogSchemaProvider(catalog), validator);
+    var pipeline = new SqlLensPipeline(chat, new CatalogSchemaProvider(catalog), validator, examples: withExamples ? seed : null);
 
     var warm = Stopwatch.StartNew();
     await pipeline.AskAsync("How many studies are there in total?"); // load the model and warm the prompt cache
@@ -163,7 +181,7 @@ foreach (var model in models)
     }
 }
 
-await File.WriteAllTextAsync(outPath, Report.Build(golden, records, models, runs, unloadBeforeQuery));
+await File.WriteAllTextAsync(outPath, Report.Build(golden, records, models, runs, unloadBeforeQuery, withExamples));
 Console.Error.WriteLine($"-- wrote {Path.GetFullPath(outPath)} and {Path.GetFileName(rawPath)}");
 return 0;
 
