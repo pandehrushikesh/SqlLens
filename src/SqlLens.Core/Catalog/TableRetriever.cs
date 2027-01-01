@@ -15,7 +15,8 @@ public static partial class TableRetriever
     // At least one alias or value hit. Description words alone ("... for a study") are too weak.
     private const double MinScore = 2;
 
-    public static IReadOnlyList<TableInfo> Select(SchemaCatalog catalog, string question, int maxTables = DefaultMaxTables)
+    public static IReadOnlyList<TableInfo> Select(SchemaCatalog catalog, string question, int maxTables = DefaultMaxTables,
+        IEnumerable<string>? required = null)
     {
         var words = Words(question);
         var scored = catalog.Tables
@@ -29,6 +30,10 @@ public static partial class TableRetriever
         // Nothing matched, or only lookup tables matched ("how many CT last year?"): add the hub table.
         if ((scored.Count == 0 || scored.All(t => t.IsLookup)) && catalog.Find(FallbackTable) is { } fallback && !scored.Contains(fallback))
             scored.Add(fallback);
+
+        // Tables a matched glossary rule needs, even if no word in the question names them.
+        foreach (var name in required ?? [])
+            if (catalog.Find(name) is { } table && !scored.Contains(table)) scored.Add(table);
 
         AddBridges(catalog, scored);
         return scored.OrderBy(t => t.Name, StringComparer.Ordinal).ToList(); // stable order helps prompt caching
@@ -116,8 +121,10 @@ public static partial class TableRetriever
 
     private static bool Same(string? a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    internal static HashSet<string> Words(string text) =>
-        WordPattern().Matches(text).Select(m => Normalize(m.Value)).Where(w => w.Length > 0).ToHashSet();
+    internal static HashSet<string> Words(string text) => WordList(text).ToHashSet();
+
+    internal static List<string> WordList(string text) =>
+        WordPattern().Matches(text).Select(m => Normalize(m.Value)).Where(w => w.Length > 0).ToList();
 
     // Lowercase, and a crude singular so "studies" ~ "study" and "reports" ~ "report".
     internal static string Normalize(string word)

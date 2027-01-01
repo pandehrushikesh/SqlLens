@@ -4,6 +4,9 @@
 //       run every reference query once and print row counts (check the golden set itself)
 //   dotnet run --project tools/SqlLens.Eval -- run [--models qwen2.5-coder:3b,qwen2.5-coder:7b] [--runs 3]
 //       [--ids 1,2,25] [--unload-before-query] [--examples] [--out results/p4-<time>.md]
+//       [--set golden|holdout|all] [--glossary]
+//   --set holdout uses holdout.json: questions written before the glossary was measured, not used for tuning.
+//   --glossary adds the business rules (glossary/business-rules.json) for terms found in the question, as the CLI does.
 //   --examples adds the few-shot seed examples (examples/seed-examples.json) to every prompt (P5);
 //   --examples-model qwen2.5-coder:7b gives them to that model only.
 //
@@ -22,6 +25,7 @@ using SqlLens.Core.Catalog;
 using SqlLens.Core.Evaluation;
 using SqlLens.Core.Examples;
 using SqlLens.Core.Execution;
+using SqlLens.Core.Glossary;
 using SqlLens.Core.Pipeline;
 using SqlLens.Core.Validation;
 using SqlLens.Eval;
@@ -36,7 +40,8 @@ if (args.Length == 0 || args[0] is not ("refs" or "run"))
 string[] models = ["qwen2.5-coder:3b", "qwen2.5-coder:7b"];
 int runs = 3;
 HashSet<int>? ids = null;
-bool unloadBeforeQuery = false, withExamples = false;
+bool unloadBeforeQuery = false, withExamples = false, withGlossary = false;
+string set = "golden";
 string? examplesModel = null; // give examples to this model only (P5: the fallback model)
 string ollamaUrl = "http://localhost:11434";
 string connection = "Server=localhost;Database=SqlLens_Dev;Integrated Security=True;TrustServerCertificate=True;Encrypt=False";
@@ -53,6 +58,8 @@ for (int i = 1; i < args.Length; i++)
         case "--unload-before-query": unloadBeforeQuery = true; break;
         case "--examples": withExamples = true; break;
         case "--examples-model": examplesModel = Next(); withExamples = true; break;
+        case "--glossary": withGlossary = true; break;
+        case "--set": set = Next().ToLowerInvariant(); break;
         case "--ollama": ollamaUrl = Next(); break;
         case "--connection": connection = Next(); break;
         case "--exec-connection": execConnection = Next(); break;
@@ -66,10 +73,17 @@ if (string.IsNullOrEmpty(execConnection))
     return 2;
 }
 
-var golden = JsonSerializer.Deserialize<List<GoldenQuestion>>(
-    await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "golden.json")),
-    new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!
-    .Where(q => ids is null || ids.Contains(q.Id)).ToList();
+if (set is not ("golden" or "holdout" or "all"))
+{
+    Console.Error.WriteLine("--set must be golden, holdout or all.");
+    return 2;
+}
+var golden = new List<GoldenQuestion>();
+foreach (var file in set == "all" ? new[] { "golden", "holdout" } : [set])
+    golden.AddRange(JsonSerializer.Deserialize<List<GoldenQuestion>>(
+        await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, $"{file}.json")),
+        new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!
+        .Where(q => ids is null || ids.Contains(q.Id)));
 
 var catalog = await new CatalogLoader(connection).LoadAsync(ExposureLevel.L1);
 var validator = new CompositeSqlValidator(new ScriptDomSqlValidator(), new CatalogIdentifierValidator(catalog));
@@ -93,8 +107,12 @@ foreach (var q in golden.Where(q => q.Reference is not null))
     }
 }
 var seed = await ExampleStore.LoadAsync(Path.Combine(AppContext.BaseDirectory, "seed-examples.json"), null, validator);
+var rules = await BusinessGlossary.LoadAsync(Path.Combine(AppContext.BaseDirectory, "business-rules.json"), null, validator, catalog.SchemaName);
 if (args[0] == "refs")
 {
+    foreach (var (e, why) in rules.Rejected) { Console.WriteLine($"GLOSSARY RULE INVALID: {e.Term} ({why})"); refsOk = false; }
+    foreach (var q in golden)
+        if (rules.Select(q.Question) is { Count: > 0 } terms) Console.WriteLine($"Q{q.Id} gets business terms: {string.Join(" / ", terms.Select(t => t.Term))}");
     // The seed examples must pass the validator and run, or they would teach broken patterns.
     foreach (var (e, why) in seed.Rejected) { Console.WriteLine($"EXAMPLE INVALID: {e.Question} ({why})"); refsOk = false; }
     foreach (var e in seed.All)
@@ -132,7 +150,8 @@ foreach (var model in models)
     foreach (var other in models.Where(m => m != model)) await UnloadAsync(other); // keep RAM for one model
     // HttpClient's default 100 s timeout is too short for 7B on a laptop short of RAM (P4 round 2 crash).
     using var chat = new OllamaApiClient(new HttpClient { BaseAddress = new Uri(ollamaUrl), Timeout = TimeSpan.FromMinutes(5) }, model);
-    var pipeline = new SqlLensPipeline(chat, new CatalogSchemaProvider(catalog), validator, examples: withExamples && (examplesModel is null || examplesModel == model) ? seed : null);
+    var pipeline = new SqlLensPipeline(chat, new CatalogSchemaProvider(catalog, glossary: withGlossary ? rules : null), validator,
+        examples: withExamples && (examplesModel is null || examplesModel == model) ? seed : null, glossary: withGlossary ? rules : null);
 
     var warm = Stopwatch.StartNew();
     await pipeline.AskAsync("How many studies are there in total?"); // load the model and warm the prompt cache
@@ -184,7 +203,7 @@ foreach (var model in models)
     }
 }
 
-await File.WriteAllTextAsync(outPath, Report.Build(golden, records, models, runs, unloadBeforeQuery, withExamples));
+await File.WriteAllTextAsync(outPath, Report.Build(golden, records, models, runs, unloadBeforeQuery, withExamples, withGlossary));
 Console.Error.WriteLine($"-- wrote {Path.GetFullPath(outPath)} and {Path.GetFileName(rawPath)}");
 return 0;
 

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.AI;
 using SqlLens.Core.Examples;
+using SqlLens.Core.Glossary;
 
 namespace SqlLens.Core.Prompting;
 
@@ -26,7 +27,7 @@ public static class PromptBuilder
         "Return only the SQL inside a ```sql code block, with no explanation.";
 
     public static List<ChatMessage> Build(string schemaContext, string question, IReadOnlyList<Attempt> previousAttempts,
-        IReadOnlyList<Example>? examples = null)
+        IReadOnlyList<Example>? examples = null, IReadOnlyList<GlossaryEntry>? terms = null)
     {
         // Examples go after the schema, just before the question: they depend on the question, so putting
         // them earlier would break the cached prefix (system prompt) that every question shares.
@@ -34,10 +35,15 @@ public static class PromptBuilder
             ? "\n\nVerified queries for similar questions (follow their patterns and business rules when they fit):\n" +
               string.Join("\n", examples.Select(e => $"Question: {e.Question}\n```sql\n{e.Sql}\n```"))
             : "";
+        // Glossary rules go right before the question: 3B ignored the same rule as a column comment in the schema.
+        var rules = terms is { Count: > 0 }
+            ? "\n\nBusiness terms in this question:\n" + string.Join("\n", terms.Select(t =>
+                $"- {t.Term}: {(t.Filter is not null ? "" : "use ")}{t.Filter ?? t.Column} ({string.Join(", ", t.Tables)}{(t.Note is { } n ? $"; {n}" : "")})"))
+            : "";
         var messages = new List<ChatMessage>
         {
             new(ChatRole.System, SystemPrompt),
-            new(ChatRole.User, $"Schema:\n```\n{schemaContext}\n```{shots}\n\nQuestion: {question}")
+            new(ChatRole.User, $"Schema:\n```\n{schemaContext}\n```{shots}{rules}\n\nQuestion: {question}")
         };
 
         // Retries: show the model its previous answer and what was wrong with it.
