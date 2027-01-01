@@ -21,7 +21,22 @@ and a learning loop (after a run, "Was this answer right?" saves the question an
 - Some seed examples cover the same business rules as hard golden questions (turnaround target, final reports),
   so gains on Q27/Q30 may not carry over fully to new questions.
 
+## Measured: the final setup (2027-01-01, main e99054a, 2 runs per question)
+`sqllens-eval run --runs 2 --examples-model qwen2.5-coder:7b`
+
+| Strategy | Correct | Easy | Medium | Hard | Median model s | p90 s |
+|---|---|---|---|---|---|---|
+| 3B (no examples) | 48/60 (80%) | 16/16 | 26/32 | 6/12 | 7.4 | 14.2 |
+| 7B (with examples) | 57/60 (95%) | 16/16 | 30/32 | 11/12 | 17.9 | 35.5 |
+| **3B, then 7B (the CLI default)** | **56/60 (93%)** | 16/16 | 30/32 | 10/12 | 8.1 | 32.3 |
+
+- Only Q13 and Q30 fail: 3B treats only status 'F' as final (not 'A'), and Q30 also uses the dictation date. The SQL
+  runs without error, so 7B is never asked, although it gets both right.
+- 93% vs 90% without examples is 2 answers, and the two runs are near repeats: a small gain.
+- Fallback times in the table come from separate 3B and 7B runs, so they leave out loading 7B (its load plus one
+  question took 33 s) and the unload before its SQL.
+- Examples still make 7B copy filters on Q24 (a year) and once on Q25 (MR).
+
 ## Open for later
-- Measure the fallback-only setup in one run (`sqllens-eval run --examples-model qwen2.5-coder:7b`).
 - Wording that stops copied filters ("use the patterns, not the filters") is untested.
 - Examples saved through the learning loop go to 7B only under the default; `--examples-for all` would expose 3B to the same risk.
