@@ -6,7 +6,10 @@
 // Models (P4 decision): qwen2.5-coder:3b first; qwen2.5-coder:7b when 3B gives no valid SQL or its SQL
 // fails in the database. 7B is unloaded before its SQL runs, to leave SQL Server its memory.
 // Few-shot (P5): verified examples from examples/seed-examples.json and your own local file are added
-// to the prompt. After a run, answering "y" to "Was this answer right?" saves it as a new example.
+// to the fallback model's prompt only (--examples-for fallback|all|none). In the P5 evaluation, examples
+// helped 7B (92% -> 95%) but made 3B copy their filters into valid-but-wrong SQL, which also stopped the
+// fallback from firing (3B->7B: 90% without, 83% with examples for both, 93% estimated for 7B only).
+// After a run, answering "y" to "Was this answer right?" saves it as a new example.
 //
 //   dotnet run --project src/SqlLens.Cli -- --execute "How many CT studies were completed in 2026?"
 //   dotnet run --project src/SqlLens.Cli -- --show-context "..."        print the schema slice and examples sent
@@ -15,7 +18,8 @@
 // Options: --model qwen2.5-coder:3b  --fallback-model qwen2.5-coder:7b  --no-fallback  --ollama http://localhost:11434
 //          --exposure L1|L0  --connection "<owner connection, reads the catalog>"  --schema-file path
 //          --execute  --yes (skip prompts; the SQL is still shown)  --max-rows 200  --timeout 30
-//          --exec-connection "<read-only login>"  --audit path  --examples path (seed)  --user-examples path  --no-examples
+//          --exec-connection "<read-only login>"  --audit path  --examples path (seed)  --user-examples path
+//          --examples-for fallback|all|none (default fallback)  --no-examples (same as none)
 
 using System.Diagnostics;
 using OllamaSharp;
@@ -34,7 +38,8 @@ string ollamaUrl = "http://localhost:11434";
 string connection = "Server=localhost;Database=SqlLens_Dev;Integrated Security=True;TrustServerCertificate=True;Encrypt=False";
 string? schemaFile = null, exportPath = null;
 var exposure = ExposureLevel.L1;
-bool showContext = false, execute = false, yes = false, useExamples = true;
+bool showContext = false, execute = false, yes = false;
+string examplesFor = "fallback";
 int maxRows = 200, timeoutSeconds = 30;
 string? execConnection = Environment.GetEnvironmentVariable("SQLLENS_EXEC_CONNECTION");
 string auditPath = AuditLog.DefaultPath;
@@ -64,7 +69,8 @@ for (int i = 0; i < args.Length; i++)
         case "--audit": auditPath = Next(); break;
         case "--examples": seedExamples = Next(); break;
         case "--user-examples": userExamples = Next(); break;
-        case "--no-examples": useExamples = false; break;
+        case "--no-examples": examplesFor = "none"; break;
+        case "--examples-for": examplesFor = Next().ToLowerInvariant(); break;
         default: questionParts.Add(args[i]); break;
     }
 }
@@ -107,7 +113,12 @@ if (question.Length == 0)
 }
 
 ExampleStore? examples = null;
-if (useExamples && schemaFile is null)
+if (examplesFor is not ("fallback" or "all" or "none"))
+{
+    Console.Error.WriteLine("--examples-for must be fallback, all or none.");
+    return 2;
+}
+if (examplesFor != "none" && schemaFile is null)
 {
     examples = await ExampleStore.LoadAsync(seedExamples, userExamples, validator);
     foreach (var (e, why) in examples.Rejected)
@@ -119,14 +130,16 @@ if (showContext)
     var context = await schemaProvider.GetSchemaContextAsync(question);
     Console.Error.WriteLine($"-- schema context ({context.Length} chars, roughly {context.Length / 4} tokens):");
     Console.Error.WriteLine(context);
-    foreach (var e in examples?.Select(question) ?? []) Console.Error.WriteLine($"-- example ({e.Source}): {e.Question}");
+    foreach (var e in examples?.Select(question) ?? [])
+        Console.Error.WriteLine($"-- example ({e.Source}, for {(examplesFor == "all" ? "all models" : "the fallback model")}): {e.Question}");
     Console.Error.WriteLine("--");
 }
 
 async Task<AskResult> AskWith(string m)
 {
     using var client = new OllamaApiClient(new HttpClient { BaseAddress = new Uri(ollamaUrl), Timeout = TimeSpan.FromMinutes(5) }, m);
-    var pipeline = new SqlLensPipeline(client, schemaProvider, validator, examples: examples);
+    bool shots = examplesFor == "all" || (examplesFor == "fallback" && m == fallbackModel);
+    var pipeline = new SqlLensPipeline(client, schemaProvider, validator, examples: shots ? examples : null);
     var sw = Stopwatch.StartNew();
     var r = await pipeline.AskAsync(question);
     foreach (var (attempt, n) in (r.Succeeded ? r.Attempts.SkipLast(1) : r.Attempts).Select((a, n) => (a, n + 1)))
