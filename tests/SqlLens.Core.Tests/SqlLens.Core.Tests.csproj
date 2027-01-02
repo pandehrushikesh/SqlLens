@@ -15,6 +15,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The V2.0 spike's draft reader, tested here until V2.1 moves it into Core. -->
+    <Compile Include="..\..\spike\V2.Feasibility\ChangeDraft.cs" Link="ChangeDraft.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="..\..\glossary\business-rules.json" Link="business-rules.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\tools\SqlLens.Eval\golden.json" Link="golden.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\tools\SqlLens.Eval\holdout.json" Link="holdout.json" CopyToOutputDirectory="PreserveNewest" />

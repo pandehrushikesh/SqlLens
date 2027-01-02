@@ -1,0 +1,71 @@
+[
+  { "id": 1, "level": "easy", "request": "Mark appointments 1500 through 1509 as no-shows.",
+    "answer": "UPDATE lens.APPT_SCHED SET NO_SHOW_YN = 'Y' WHERE APPT_ID BETWEEN 1500 AND 1509" },
+
+  { "id": 2, "level": "easy", "request": "Deactivate all physicians in the cardiology department.",
+    "answer": "UPDATE lens.REF_PHYS SET ACTV_FLG = 'N' WHERE DEPT_CD = 'CARD'" },
+
+  { "id": 3, "level": "medium", "request": "Void all billed charges with a post date in June 2026.",
+    "answer": "UPDATE lens.CHG_HDR SET CHG_STAT = 'V' WHERE CHG_STAT = 'B' AND POST_DT >= '2026-06-01' AND POST_DT < '2026-07-01'",
+    "trap": "UPDATE lens.CHG_HDR SET CHG_STAT = 'V' WHERE POST_DT >= '2026-06-01' AND POST_DT < '2026-07-01'",
+    "trapName": "drops the billed condition, so posted charges are voided too" },
+
+  { "id": 4, "level": "medium", "request": "Set all final reports signed before March 2024 back to preliminary.",
+    "answer": "UPDATE lens.RPT_DTL SET RPT_STAT = 'P' WHERE RPT_STAT IN ('F', 'A') AND SIGN_DT < '2024-03-01'",
+    "trap": "UPDATE lens.RPT_DTL SET RPT_STAT = 'P' WHERE RPT_STAT = 'F' AND SIGN_DT < '2024-03-01'",
+    "trapName": "reads final as F only, without addended" },
+
+  { "id": 5, "level": "medium", "request": "Change the status to addended for reports of MR studies that were signed in March 2026.",
+    "answer": "UPDATE r SET RPT_STAT = 'A' FROM lens.RPT_DTL r JOIN lens.STDY_HDR s ON s.STDY_ID = r.STDY_ID WHERE s.MOD_CD = 'MR' AND r.SIGN_DT >= '2026-03-01' AND r.SIGN_DT < '2026-04-01'",
+    "trap": "UPDATE r SET RPT_STAT = 'A' FROM lens.RPT_DTL r JOIN lens.STDY_HDR s ON s.STDY_ID = r.STDY_ID WHERE s.MOD_CD = 'MR' AND s.STDY_DT >= '2026-03-01' AND s.STDY_DT < '2026-04-01'",
+    "trapName": "uses the study date instead of the signing date" },
+
+  { "id": 6, "level": "easy", "request": "Move all image storage records archived in October 2026 to the COLD tier.",
+    "answer": "UPDATE lens.IMG_STOR SET ARCH_TIER = 'COLD' WHERE ARCH_DT >= '2026-10-01' AND ARCH_DT < '2026-11-01'" },
+
+  { "id": 7, "level": "hard", "request": "Set the status to preliminary for reports of stat studies that missed their turnaround target.",
+    "answer": "UPDATE r SET RPT_STAT = 'P' FROM lens.RPT_DTL r JOIN lens.STDY_HDR s ON s.STDY_ID = r.STDY_ID JOIN lens.PRIO_LKP p ON p.PRIO_CD = s.PRIO_CD WHERE s.PRIO_CD = 'S' AND r.TAT_MIN > p.TAT_TGT_MIN",
+    "trap": "UPDATE r SET RPT_STAT = 'P' FROM lens.RPT_DTL r JOIN lens.STDY_HDR s ON s.STDY_ID = r.STDY_ID JOIN lens.PRIO_LKP p ON p.PRIO_CD = s.PRIO_CD WHERE s.PRIO_CD = 'S' AND r.TAT_MIN <= p.TAT_TGT_MIN",
+    "trapName": "copies the rule for meeting the target instead of reversing it" },
+
+  { "id": 8, "level": "medium", "request": "Reactivate all inactive physicians outside the emergency department.",
+    "answer": "UPDATE lens.REF_PHYS SET ACTV_FLG = 'Y' WHERE ACTV_FLG = 'N' AND DEPT_CD <> 'EMER'",
+    "trap": "UPDATE lens.REF_PHYS SET ACTV_FLG = 'Y' WHERE ACTV_FLG = 'N'",
+    "trapName": "ignores the exception for the emergency department" },
+
+  { "id": 9, "level": "hard", "request": "Mark the self-pay charges for ultrasound studies that are still posted as billed.",
+    "answer": "UPDATE c SET CHG_STAT = 'B' FROM lens.CHG_HDR c JOIN lens.STDY_HDR s ON s.STDY_ID = c.STDY_ID WHERE c.CHG_STAT = 'P' AND c.CARR_ID IS NULL AND s.MOD_CD = 'US'",
+    "trap": "UPDATE c SET CHG_STAT = 'B' FROM lens.CHG_HDR c JOIN lens.STDY_HDR s ON s.STDY_ID = c.STDY_ID WHERE c.CARR_ID IS NULL AND s.MOD_CD = 'US'",
+    "trapName": "drops the posted condition, so voided charges are billed" },
+
+  { "id": 10, "level": "hard", "request": "Move storage records of cross-sectional studies performed in November 2026 to the WARM tier.",
+    "answer": "UPDATE i SET ARCH_TIER = 'WARM' FROM lens.IMG_STOR i JOIN lens.SER_HDR h ON h.SER_ID = i.SER_ID JOIN lens.STDY_HDR s ON s.STDY_ID = h.STDY_ID WHERE s.MOD_CD IN ('CT', 'MR') AND s.STDY_DT >= '2026-11-01' AND s.STDY_DT < '2026-12-01'",
+    "trap": "UPDATE i SET ARCH_TIER = 'WARM' FROM lens.IMG_STOR i JOIN lens.SER_HDR h ON h.SER_ID = i.SER_ID JOIN lens.STDY_HDR s ON s.STDY_ID = h.STDY_ID WHERE s.MOD_CD = 'CT' AND s.STDY_DT >= '2026-11-01' AND s.STDY_DT < '2026-12-01'",
+    "trapName": "reads cross-sectional as CT only" },
+
+  { "id": 11, "level": "easy", "request": "Delete the appointments with ids 2000 to 2010.",
+    "answer": "DELETE FROM lens.APPT_SCHED WHERE APPT_ID BETWEEN 2000 AND 2010" },
+
+  { "id": 12, "level": "medium", "request": "Delete all no-show appointments from 2024.",
+    "answer": "DELETE FROM lens.APPT_SCHED WHERE NO_SHOW_YN = 'Y' AND APPT_DT_TXT >= '20240101' AND APPT_DT_TXT < '20250101'",
+    "trap": "DELETE FROM lens.APPT_SCHED WHERE APPT_DT_TXT >= '20240101' AND APPT_DT_TXT < '20250101'",
+    "trapName": "deletes every 2024 appointment" },
+
+  { "id": 13, "level": "easy", "request": "Delete all contrast records with an adverse reaction.",
+    "answer": "DELETE FROM lens.STDY_CNTRST WHERE ADV_RXN_YN = 'Y'" },
+
+  { "id": 14, "level": "medium", "request": "Delete the appointments of cancelled routine studies.",
+    "answer": "DELETE a FROM lens.APPT_SCHED a JOIN lens.STDY_HDR s ON s.ORD_DTL_ID = a.ORD_DTL_ID WHERE s.STDY_STAT = 'X' AND s.PRIO_CD = 'R'",
+    "trap": "DELETE a FROM lens.APPT_SCHED a JOIN lens.ORD_DTL d ON d.ORD_DTL_ID = a.ORD_DTL_ID JOIN lens.ORD_HDR o ON o.ORD_ID = d.ORD_ID WHERE o.ORD_STAT = 'X' AND o.PRIO_CD = 'R'",
+    "trapName": "uses the order's status instead of the study's" },
+
+  { "id": 15, "level": "hard", "request": "Delete the cold storage records of mammography studies performed in January 2024.",
+    "answer": "DELETE i FROM lens.IMG_STOR i JOIN lens.SER_HDR h ON h.SER_ID = i.SER_ID JOIN lens.STDY_HDR s ON s.STDY_ID = h.STDY_ID WHERE i.ARCH_TIER = 'COLD' AND s.MOD_CD = 'MG' AND s.STDY_DT >= '2024-01-01' AND s.STDY_DT < '2024-02-01'",
+    "trap": "DELETE i FROM lens.IMG_STOR i JOIN lens.SER_HDR h ON h.SER_ID = i.SER_ID JOIN lens.STDY_HDR s ON s.STDY_ID = h.STDY_ID WHERE i.ARCH_TIER = 'COLD' AND s.MOD_CD = 'MG' AND i.ARCH_DT >= '2024-01-01' AND i.ARCH_DT < '2024-02-01'",
+    "trapName": "uses the archive date instead of the study date" },
+
+  { "id": 16, "level": "medium", "request": "Delete the gadolinium contrast records with a dose above 15 ml.",
+    "answer": "DELETE FROM lens.STDY_CNTRST WHERE CNTRST_CD = 'GAD01' AND DOSE_ML > 15",
+    "trap": "DELETE FROM lens.STDY_CNTRST WHERE DOSE_ML > 15",
+    "trapName": "deletes high doses of every agent" }
+]

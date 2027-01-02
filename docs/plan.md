@@ -45,3 +45,9 @@ P2 core pipeline, P3 guardrails and red-team tests, P4 golden set and model eval
 ## P4 notes from P3
 - With the 7B loaded (4.8 GB) only 0.7 GB of 15.3 GB RAM was free, and the 4-table query waited 25 s on a SQL Server memory grant (RESOURCE_SEMAPHORE), against a 30 s timeout. The P4 harness should time model and query separately, and either unload the model before running a query or reserve SQL Server memory; decide after measuring.
 - Audit masks string literals but not numbers (e.g. years). Fine for the dev DB; revisit if numeric identifiers ever become sensitive.
+
+## V2 data changes (plan agreed 2027-01-02)
+Phases: V2.0 feasibility test, V2.1 read-only change plan, V2.2 measure the misread risk (gate), V2.3 UPDATE with undo,
+V2.4 DELETE and close. No code can write to the database before V2.3.
+- **V2.0 exit:** with one prompt form, 7B gets at least 12 of 16 change requests right, and the report states how often
+  both models make the same wrong change. Test program: [spike/V2.Feasibility](../spike/V2.Feasibility/README.md).
