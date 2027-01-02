@@ -1,0 +1,21 @@
+[
+  { "term": "final report", "phrases": ["final report", "report final", "finalized", "finalised"], "tables": ["RPT_DTL"],
+    "filter": "RPT_STAT IN ('F', 'A')", "note": "addended reports are final too" },
+  { "term": "report signed", "phrases": ["signed"], "tables": ["RPT_DTL"],
+    "column": "SIGN_DT", "note": "not DICT_DT" },
+  { "term": "report met its turnaround target", "phrases": ["met target", "meet target", "missed target", "miss target", "within target"],
+    "tables": ["RPT_DTL", "STDY_HDR", "PRIO_LKP"],
+    "filter": "TAT_MIN <= TAT_TGT_MIN", "note": "priority is the study's PRIO_CD" },
+  { "term": "billed charge", "phrases": ["billed"], "tables": ["CHG_HDR"],
+    "filter": "CHG_STAT = 'B'" },
+  { "term": "self-pay charge", "phrases": ["self-pay", "self pay", "uninsured"], "tables": ["CHG_HDR"],
+    "filter": "CARR_ID IS NULL" },
+  { "term": "revenue", "phrases": ["revenue"], "tables": ["CHG_HDR"],
+    "filter": "CHG_STAT IN ('P', 'B')", "note": "sum of CHG_AMT, voided charges do not count" },
+  { "term": "pending study", "phrases": ["pending study", "pending exam", "open study", "open exam"], "tables": ["STDY_HDR"],
+    "filter": "STDY_STAT IN ('S', 'A', 'I')" },
+  { "term": "cross-sectional study", "phrases": ["cross-sectional", "cross sectional"], "tables": ["STDY_HDR"],
+    "filter": "MOD_CD IN ('CT', 'MR')" },
+  { "term": "after-hours study", "phrases": ["after-hours", "after hours"], "tables": ["STDY_HDR"],
+    "filter": "(DATEPART(hour, STDY_DT) < 7 OR DATEPART(hour, STDY_DT) >= 19)" }
+]

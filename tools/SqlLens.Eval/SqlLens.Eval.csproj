@@ -18,6 +18,8 @@
   <ItemGroup>
     <None Update="golden.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\examples\seed-examples.json" Link="seed-examples.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\glossary\business-rules.json" Link="business-rules.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="holdout.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

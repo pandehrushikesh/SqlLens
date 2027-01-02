@@ -20,6 +20,9 @@
 //          --execute  --yes (skip prompts; the SQL is still shown)  --max-rows 200  --timeout 30
 //          --exec-connection "<read-only login>"  --audit path  --examples path (seed)  --user-examples path
 //          --examples-for fallback|all|none (default fallback)  --no-examples (same as none)
+//          --glossary path (seed)  --user-glossary path  --no-glossary
+// Business terms (glossary/business-rules.json plus your own %LOCALAPPDATA%\SqlLens\glossary.json) are added to
+// the prompt of both models, only when the question uses the term.
 
 using System.Diagnostics;
 using OllamaSharp;
@@ -27,6 +30,7 @@ using SqlLens.Core;
 using SqlLens.Core.Audit;
 using SqlLens.Core.Catalog;
 using SqlLens.Core.Examples;
+using SqlLens.Core.Glossary;
 using SqlLens.Core.Pipeline;
 using SqlLens.Core.Schema;
 using SqlLens.Core.Validation;
@@ -45,6 +49,9 @@ string? execConnection = Environment.GetEnvironmentVariable("SQLLENS_EXEC_CONNEC
 string auditPath = AuditLog.DefaultPath;
 string seedExamples = Path.Combine(AppContext.BaseDirectory, "seed-examples.json");
 string userExamples = ExampleStore.DefaultUserPath;
+string seedGlossary = Path.Combine(AppContext.BaseDirectory, "business-rules.json");
+string userGlossary = BusinessGlossary.DefaultUserPath;
+bool useGlossary = true;
 var questionParts = new List<string>();
 
 for (int i = 0; i < args.Length; i++)
@@ -71,12 +78,16 @@ for (int i = 0; i < args.Length; i++)
         case "--user-examples": userExamples = Next(); break;
         case "--no-examples": examplesFor = "none"; break;
         case "--examples-for": examplesFor = Next().ToLowerInvariant(); break;
+        case "--glossary": seedGlossary = Next(); break;
+        case "--user-glossary": userGlossary = Next(); break;
+        case "--no-glossary": useGlossary = false; break;
         default: questionParts.Add(args[i]); break;
     }
 }
 if (fallbackModel == model) fallbackModel = null;
 
 ISchemaProvider schemaProvider;
+BusinessGlossary? glossary = null;
 ISqlValidator validator = new ScriptDomSqlValidator();
 if (schemaFile is not null)
 {
@@ -93,8 +104,14 @@ else
         Console.Error.WriteLine($"-- wrote {Path.GetFullPath(exportPath)}");
         return 0;
     }
-    schemaProvider = new CatalogSchemaProvider(catalog);
     validator = new CompositeSqlValidator(new ScriptDomSqlValidator(), new CatalogIdentifierValidator(catalog));
+    if (useGlossary)
+    {
+        glossary = await BusinessGlossary.LoadAsync(seedGlossary, userGlossary, validator, catalog.SchemaName);
+        foreach (var (e, why) in glossary.Rejected)
+            Console.Error.WriteLine($"-- glossary rule skipped (not valid): {e.Term} ({why})");
+    }
+    schemaProvider = new CatalogSchemaProvider(catalog, glossary: glossary);
 }
 
 if (execute && (schemaFile is not null || string.IsNullOrEmpty(execConnection)))
@@ -130,6 +147,8 @@ if (showContext)
     var context = await schemaProvider.GetSchemaContextAsync(question);
     Console.Error.WriteLine($"-- schema context ({context.Length} chars, roughly {context.Length / 4} tokens):");
     Console.Error.WriteLine(context);
+    foreach (var t in glossary?.Select(question) ?? [])
+        Console.Error.WriteLine($"-- business term: {t.Term} = {t.Filter ?? t.Column}");
     foreach (var e in examples?.Select(question) ?? [])
         Console.Error.WriteLine($"-- example ({e.Source}, for {(examplesFor == "all" ? "all models" : "the fallback model")}): {e.Question}");
     Console.Error.WriteLine("--");
@@ -139,7 +158,7 @@ async Task<AskResult> AskWith(string m)
 {
     using var client = new OllamaApiClient(new HttpClient { BaseAddress = new Uri(ollamaUrl), Timeout = TimeSpan.FromMinutes(5) }, m);
     bool shots = examplesFor == "all" || (examplesFor == "fallback" && m == fallbackModel);
-    var pipeline = new SqlLensPipeline(client, schemaProvider, validator, examples: shots ? examples : null);
+    var pipeline = new SqlLensPipeline(client, schemaProvider, validator, examples: shots ? examples : null, glossary: glossary);
     var sw = Stopwatch.StartNew();
     var r = await pipeline.AskAsync(question);
     foreach (var (attempt, n) in (r.Succeeded ? r.Attempts.SkipLast(1) : r.Attempts).Select((a, n) => (a, n + 1)))
