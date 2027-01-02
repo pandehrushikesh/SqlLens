@@ -14,5 +14,6 @@
   </Folder>
   <Folder Name="/spike/">
     <Project Path="spike/P0.Feasibility/P0.Feasibility.csproj" />
+    <Project Path="spike/V2.Feasibility/V2.Feasibility.csproj" />
   </Folder>
 </Solution>

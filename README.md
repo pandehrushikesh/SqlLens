@@ -20,6 +20,7 @@ tests/SqlLens.Core.Tests xUnit v3 tests, using a scripted fake LLM
 tools/SqlLens.DevDb      P1 test database: 32-table invented imaging schema, Bogus seeder, reader role
 schema/dev-schema.sql    tiny invented 5-table schema used by the CLI until P2 reads the real catalog
 spike/P0.Feasibility     P0 model speed/accuracy harness (throwaway)
+spike/V2.Feasibility     V2.0 test: can the models draft data changes (reads only, throwaway)
 ```
 
 The LLM sits behind `Microsoft.Extensions.AI.IChatClient`, so models and providers can be swapped and tests run without Ollama.
