@@ -68,6 +68,9 @@ public class ChangeDraftTests
     [InlineData("UPDATE lens.PT_MSTR SET PT_LNAME = 'x' WHERE PT_ID = 1", DraftForm.Dml)] // hidden column
     [InlineData("DELETE FROM dbo.USR_ACCT WHERE USR_ID = 1", DraftForm.Dml)]               // hidden table
     [InlineData("UPDATE lens.RPT_DTL SET RPT_STAT = 'P' FROM lens.STDY_HDR s WHERE s.MOD_CD = 'CT'", DraftForm.Dml)]
+    [InlineData("UPDATE dbo.APPT_SCHED SET NO_SHOW_YN = 'Y' WHERE APPT_ID = 1", DraftForm.Dml)]
+    [InlineData("DELETE FROM Other.lens.APPT_SCHED WHERE APPT_ID = 1", DraftForm.Dml)]
+    [InlineData("UPDATE dbo.RPT_DTL SET RPT_STAT = 'P' FROM lens.RPT_DTL r WHERE r.RPT_ID = 1", DraftForm.Dml)]
     [InlineData("TRUNCATE TABLE lens.APPT_SCHED", DraftForm.Dml)]
     [InlineData("INSERT INTO lens.MOD_LKP VALUES ('ZZ', 'x', 'Y')", DraftForm.Dml)]
     [InlineData("MERGE lens.MOD_LKP t USING lens.MOD_LKP s ON 1 = 0 WHEN MATCHED THEN DELETE;", DraftForm.Dml)]

@@ -110,6 +110,10 @@ public static class DraftReader
         (table, qualifier) = (null, null);
         if (spec.Target is not NamedTableReference target) return "Change a table directly.";
         var name = target.SchemaObject.BaseIdentifier.Value;
+        // The query is built against the catalog's schema, so a target elsewhere must not be mapped onto it by name.
+        if (target.SchemaObject.ServerIdentifier is not null || target.SchemaObject.DatabaseIdentifier is not null ||
+            (target.SchemaObject.SchemaIdentifier is { } schema && !Same(schema.Value, catalog.SchemaName)))
+            return $"Change only tables in the {catalog.SchemaName} schema, written as {catalog.SchemaName}.{name}.";
         var source = target;
         if (spec.FromClause is not null)
         {
